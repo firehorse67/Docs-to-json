@@ -11,6 +11,7 @@ downsamples for crispness. Outputs:
   - apple-touch-icon.png (180)
   - favicon-16.png, favicon-32.png, favicon-48.png
   - favicon.ico (16/32/48 multi-size)
+  - app.ico (16-256 multi-size, for Windows shortcuts)
 
 Run:  python3 generate_icons.py
 """
@@ -135,6 +136,13 @@ def main():
     save(f48, "favicon-48.png")
     f48.save(os.path.join(HERE, "favicon.ico"), format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
     print("wrote favicon.ico")
+
+    # Windows shortcut / Start menu icon (needs the large sizes)
+    sizes = [16, 24, 32, 48, 64, 128, 256]
+    draw_icon(256).save(os.path.join(HERE, "app.ico"), format="ICO",
+                        sizes=[(n, n) for n in sizes],
+                        append_images=[draw_icon(n) for n in sizes[:-1]])
+    print("wrote app.ico")
 
 
 if __name__ == "__main__":

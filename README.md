@@ -1,6 +1,10 @@
 # DOCX to JSON Converter
 
-A self-contained web application (`index.html` plus a vendored parser) that converts Microsoft Word (`.docx`) documents into clean, structured JSON completely locally in the browser—automatically ignoring all embedded images and media.
+A self-contained web application (`index.html` plus a vendored parser) that converts Microsoft Word (`.docx`) documents into clean, structured JSON completely locally in the browser—automatically ignoring all embedded images and media. It can also produce Markdown note objects ready to import into note-taking and wiki apps.
+
+**Try it: [firehorse67.github.io/Docs-to-json](https://firehorse67.github.io/Docs-to-json/)**. Files are processed in your browser and never uploaded.
+
+![Structured JSON output for a sample meeting document](docs/screenshot-json.png)
 
 ## Features
 
@@ -14,33 +18,84 @@ A self-contained web application (`index.html` plus a vendored parser) that conv
   - `colspan` and `rowspan` expanded cleanly via an occupancy matrix
   - Non-breaking spaces and excess whitespace cleaned while keeping intentional line breaks
   - Extension and magic-byte validation for unsupported files (`.doc`, `.pdf`, corrupted/encrypted archives)
-- **Wiki Note Output**: Switch the output format to **Wiki Note** to produce `{ title, content, tags, date? }` for the Wiki's JSON note import (one note, or one note per top-level section).
-  - `title` is the document's single Heading 1, otherwise the file name; `content` is Markdown keeping bold, italics, links, lists and tables.
-  - Typed bullets (`•`) become Markdown list items, nested under items ending with a colon (optional).
-  - Short unpunctuated lines that introduce bullets become sub-headings (optional).
-  - Tags are comma-separated; spaces become hyphens so they work with `#label` search. Downloads as `<name>.wiki.json`.
+- **Markdown Notes Output**: see below.
 - **One-Click Copy & Download**: Syntax-highlighted live JSON preview, Copy to Clipboard (with `file://` fallback), and Download `.json` named after the original `.docx` file.
+
+## Markdown notes output
+
+Switch the output format to **Markdown Notes** to produce note objects in a shape many note-taking and wiki apps can import:
+
+```json
+{
+  "title": "Community Garden Committee Meeting",
+  "content": "## Attendance\n\nEight members attended; two apologies were received.\n\n## Decisions\n\n- Approve the new raised beds:\n  - Four beds along the north fence\n  ...",
+  "tags": ["garden", "committee", "minutes"],
+  "date": "2026-11-14"
+}
+```
+
+- **`title`**: the document's only Heading 1, otherwise the file name.
+- **`content`**: Markdown. Bold, italics, links, lists (with nesting) and tables are kept. Remaining headings are shifted so the highest level becomes `##`, since the note title takes the place of `#`.
+- **`tags`**: from the comma-separated Tags field. Spaces become hyphens so each tag works with `#tag` syntax.
+- **`date`** (optional): `YYYY-MM-DD`, included only when set.
+- **One note or one per section**: a single object, or an array of objects split at each top-level section (titled `Document title — Section`).
+- **Typed bullets**: lines starting with a typed `•`, `▪`, `-` or similar (common in text pasted from other tools) become Markdown list items. Optionally, items following one that ends with a colon are nested under it.
+- **Sub-headings**: optionally, short unpunctuated lines that introduce a run of bullets become sub-headings.
+- Downloads as `<name>.notes.json`. Your output choices are remembered between visits.
+
+![Markdown notes output with tags and date](docs/screenshot-notes.png)
 
 ## Usage
 
-Open `index.html` directly in any modern browser—no build step or local server required.
+Open `index.html` directly in any modern browser—no build step or local server required. To keep a local copy, clone the repository or download it as a ZIP (**Code → Download ZIP**) and extract it somewhere permanent.
 
-## Desktop launcher (KDE Plasma / Linux)
+## Installing on Linux (KDE Plasma and other desktops)
 
-`DOCX-to-JSON.desktop` opens the app in its own Chrome window (`--app`) with its own icon and taskbar entry. Install it into the application menu:
+`DOCX-to-JSON.desktop` is a template launcher that opens the app in its own Chrome window (`--app`) with its own icon and taskbar entry. From the app's folder, fill in the paths and install it into the application menu:
 
 ```bash
-cp DOCX-to-JSON.desktop ~/.local/share/applications/
+sed -e "s|@APP_DIR@|$PWD|g" -e "s|@APP_CLASS@|$(printf %s "$PWD" | tr / _)|g" DOCX-to-JSON.desktop > ~/.local/share/applications/DOCX-to-JSON.desktop
 ```
 
-If the app lives somewhere other than `/path/to/Docs-to-json`, edit the `Exec`, `Icon` and `StartupWMClass` lines first (`StartupWMClass` must match the `--app` URL).
+Re-run it if you move the folder. To use Chromium or Brave instead of Chrome, change `google-chrome-stable` in the installed file; `StartupWMClass` may then need adjusting so the window groups under the launcher.
+
+## Installing on Windows
+
+Run these commands in PowerShell from the app's folder (the one containing `index.html`). They add **DOCX to JSON** to the Start menu, opening the app in its own Microsoft Edge window:
+
+```powershell
+$url  = ([Uri](Resolve-Path .\index.html).Path).AbsoluteUri
+$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+          "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+$lnk  = Join-Path ([Environment]::GetFolderPath('Programs')) 'DOCX to JSON.lnk'
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+$s.TargetPath   = $edge
+$s.Arguments    = "--app=$url"
+$s.IconLocation = (Resolve-Path .\icons\app.ico).Path
+$s.Description  = 'Convert Word documents to JSON or Markdown notes'
+$s.Save()
+```
+
+To use Chrome instead, set `$edge` to the path of `chrome.exe` (usually `C:\Program Files\Google\Chrome\Application\chrome.exe`). Right-click the new Start menu entry to pin it to Start or the taskbar. Re-run the commands if you move the folder; to remove the shortcut:
+
+```powershell
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'DOCX to JSON.lnk')
+```
+
+These commands use standard Windows APIs but haven't been tested on a Windows machine yet.
 
 ## Installing as a PWA
 
-When served over HTTPS (or `localhost`), the app is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use. In Chrome or another Chromium browser, choose **Install app**. On Linux this adds the app to the application menu, and it registers as a handler for `.docx` files. Firefox does not install PWAs on Linux. Opened via `file://`, the manifest and service worker are skipped and the app still works fully.
+The [hosted copy](https://firehorse67.github.io/Docs-to-json/) (or any copy served over HTTPS or `localhost`) is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use.
+
+- **Chrome** (Windows, Linux, macOS): ⋮ menu → **Cast, save, and share → Install page as app**, or the install icon in the address bar.
+- **Edge** (Windows): ⋯ menu → **Apps → Install this site as an app**.
+
+Installing adds the app to the Start menu or application menu and registers it as a handler for `.docx` files ("Open with"). Firefox does not install PWAs. Opened via `file://`, the manifest and service worker are skipped and the app still works fully.
 
 When changing any cached file, bump `CACHE` in `sw.js` so installed copies update.
 
 ## Icons
 
-`icons/docx-json.svg` is the master artwork; `icons/generate_icons.py` (Pillow) draws the same design to produce the PNG icons, maskable icons and `favicon.ico`. Keep the two in step and re-run the script after changing the design.
+`icons/docx-json.svg` is the master artwork; `icons/generate_icons.py` (Pillow) draws the same design to produce the PNG icons, maskable icons, `favicon.ico` and the Windows `app.ico`. Keep the two in step and re-run the script after changing the design.

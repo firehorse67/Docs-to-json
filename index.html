@@ -478,8 +478,8 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* Wiki note options */
-    .wiki-options {
+    /* Markdown note options */
+    .notes-options {
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -488,7 +488,7 @@
       border-top: 1px solid var(--border-color);
     }
 
-    .wiki-options[hidden] {
+    .notes-options[hidden] {
       display: none;
     }
 
@@ -896,13 +896,13 @@
                 Structured JSON
               </button>
               <button
-                id="outputWikiBtn"
+                id="outputNotesBtn"
                 class="segmented-btn"
                 type="button"
                 role="radio"
                 aria-checked="false"
               >
-                Wiki Note
+                Markdown Notes
               </button>
             </div>
             <p id="outputFormatHelp" class="option-help">
@@ -910,36 +910,36 @@
             </p>
           </div>
 
-          <div id="wikiOptions" class="wiki-options" hidden>
+          <div id="notesOptions" class="notes-options" hidden>
             <label class="field">
               <span class="option-label">Tags</span>
-              <input id="wikiTags" class="text-input" type="text" placeholder="e.g. project, meeting, minutes" autocomplete="off" />
-              <span class="option-help">Comma-separated; each becomes a label in the Wiki. Spaces become hyphens.</span>
+              <input id="noteTags" class="text-input" type="text" placeholder="e.g. project, meeting, minutes" autocomplete="off" />
+              <span class="option-help">Comma-separated; spaces become hyphens so each works as a #tag.</span>
             </label>
 
             <label class="field">
               <span class="option-label">Date <span class="optional">(optional)</span></span>
-              <input id="wikiDate" class="text-input" type="date" />
+              <input id="noteDate" class="text-input" type="date" />
             </label>
 
             <div class="field">
               <span class="option-label">Notes</span>
               <div class="segmented" role="radiogroup" aria-label="Number of notes">
-                <button id="wikiSingleBtn" class="segmented-btn active" type="button" role="radio" aria-checked="true">
+                <button id="noteSingleBtn" class="segmented-btn active" type="button" role="radio" aria-checked="true">
                   One note
                 </button>
-                <button id="wikiSplitBtn" class="segmented-btn" type="button" role="radio" aria-checked="false">
+                <button id="noteSplitBtn" class="segmented-btn" type="button" role="radio" aria-checked="false">
                   Note per section
                 </button>
               </div>
             </div>
 
             <label class="check">
-              <input id="wikiNestBullets" type="checkbox" checked />
+              <input id="noteNestBullets" type="checkbox" checked />
               <span>Nest typed bullets (•) under items ending with a colon</span>
             </label>
             <label class="check">
-              <input id="wikiSubheadings" type="checkbox" checked />
+              <input id="noteSubheadings" type="checkbox" checked />
               <span>Treat short lines introducing bullets as sub-headings</span>
             </label>
           </div>
@@ -1090,8 +1090,8 @@
          Application State
          ======================================================================= */
       const state = {
-        output: "json",         // "json" (structured blocks) | "wiki" (Wiki note import)
-        wikiSplit: false,       // false: one note; true: one note per top-level section
+        output: "json",         // "json" (structured blocks) | "notes" (Markdown note objects)
+        noteSplit: false,       // false: one note; true: one note per top-level section
         tableFormat: "objects", // "objects" (Key-Value) | "arrays" (2D Arrays)
         parsedDoc: null,        // { fileName, fileSize, convertedAt, blocks, skippedImages }
         formattedJson: "",      // Latest pretty-printed JSON string
@@ -1121,15 +1121,15 @@
         errorCloseBtn: document.getElementById("errorCloseBtn"),
 
         outputJsonBtn: document.getElementById("outputJsonBtn"),
-        outputWikiBtn: document.getElementById("outputWikiBtn"),
+        outputNotesBtn: document.getElementById("outputNotesBtn"),
         outputFormatHelp: document.getElementById("outputFormatHelp"),
-        wikiOptions: document.getElementById("wikiOptions"),
-        wikiTags: document.getElementById("wikiTags"),
-        wikiDate: document.getElementById("wikiDate"),
-        wikiSingleBtn: document.getElementById("wikiSingleBtn"),
-        wikiSplitBtn: document.getElementById("wikiSplitBtn"),
-        wikiNestBullets: document.getElementById("wikiNestBullets"),
-        wikiSubheadings: document.getElementById("wikiSubheadings"),
+        notesOptions: document.getElementById("notesOptions"),
+        noteTags: document.getElementById("noteTags"),
+        noteDate: document.getElementById("noteDate"),
+        noteSingleBtn: document.getElementById("noteSingleBtn"),
+        noteSplitBtn: document.getElementById("noteSplitBtn"),
+        noteNestBullets: document.getElementById("noteNestBullets"),
+        noteSubheadings: document.getElementById("noteSubheadings"),
         tableFormatCard: document.getElementById("tableFormatCard"),
 
         modeObjectsBtn: document.getElementById("modeObjectsBtn"),
@@ -1227,7 +1227,7 @@
        * Derives the output .json filename from the original .docx filename.
        */
       function getOutputJsonFileName(originalName) {
-        const suffix = state.output === "wiki" ? ".wiki.json" : ".json";
+        const suffix = state.output === "notes" ? ".notes.json" : ".json";
         if (!originalName) return "document" + suffix;
         const base = originalName.replace(/\.docx$/i, "");
         return (base || "document") + suffix;
@@ -1866,9 +1866,9 @@
       }
 
       /* =======================================================================
-         Wiki Note Output — { title, content (Markdown), tags, date? }
-         The Wiki's JSON import creates one note per object, parsing `content`
-         as Markdown with line breaks kept.
+         Markdown Note Output — { title, content (Markdown), tags, date? }
+         A common shape for importing into note-taking and wiki apps: one
+         note per object, with `content` as Markdown.
          ======================================================================= */
 
       // A typed bullet at the start of a line (optionally inside a bold/italic
@@ -2056,7 +2056,7 @@
         const seen = Object.create(null);
         const tags = [];
         String(raw || "").split(",").forEach(function (part) {
-          // Spaces would break the Wiki's #label search syntax
+          // Spaces would break #tag syntax in most note apps
           const tag = part.trim().replace(/\s+/g, "-");
           if (tag && !seen[tag.toLowerCase()]) {
             seen[tag.toLowerCase()] = true;
@@ -2067,10 +2067,10 @@
       }
 
       /**
-       * Builds Wiki note(s) from the document's Markdown units.
+       * Builds note object(s) from the document's Markdown units.
        * Returns a single note object, or an array when splitting by section.
        */
-      function buildWikiNotes(parsedDoc, opts) {
+      function buildNotes(parsedDoc, opts) {
         let units = parsedDoc.mdUnits.slice();
 
         // Title: the document's only H1, else the file name
@@ -2342,13 +2342,13 @@
         }
 
         const doc = state.parsedDoc;
-        const outputObj = state.output === "wiki"
-          ? buildWikiNotes(doc, {
-              tags: els.wikiTags.value,
-              date: els.wikiDate.value,
-              split: state.wikiSplit,
-              nest: els.wikiNestBullets.checked,
-              subheadings: els.wikiSubheadings.checked
+        const outputObj = state.output === "notes"
+          ? buildNotes(doc, {
+              tags: els.noteTags.value,
+              date: els.noteDate.value,
+              split: state.noteSplit,
+              nest: els.noteNestBullets.checked,
+              subheadings: els.noteSubheadings.checked
             })
           : buildOutputObject(doc, state.tableFormat);
         const prettyJson = JSON.stringify(outputObj, null, 2);
@@ -2395,7 +2395,7 @@
         const jsonByteSize = new Blob([prettyJson]).size;
         els.previewFileTitle.textContent = getOutputJsonFileName(doc.fileName);
         let notesMeta = "";
-        if (state.output === "wiki") {
+        if (state.output === "notes") {
           const noteCount = Array.isArray(outputObj) ? outputObj.length : 1;
           notesMeta = noteCount + " note" + (noteCount === 1 ? "" : "s") + " · ";
         }
@@ -2422,8 +2422,8 @@
         state.parsedDoc = null;
         state.formattedJson = "";
         els.fileInput.value = "";
-        els.wikiTags.value = "";
-        els.wikiDate.value = "";
+        els.noteTags.value = "";
+        els.noteDate.value = "";
         hideError();
 
         els.summaryCard.classList.remove("visible");
@@ -2469,26 +2469,26 @@
       }
 
       function setOutput(mode) {
-        if (mode !== "json" && mode !== "wiki") return;
+        if (mode !== "json" && mode !== "notes") return;
         state.output = mode;
-        const isWiki = mode === "wiki";
-        if (isWiki) setRadioPair(els.outputWikiBtn, els.outputJsonBtn);
-        else setRadioPair(els.outputJsonBtn, els.outputWikiBtn);
+        const isNotes = mode === "notes";
+        if (isNotes) setRadioPair(els.outputNotesBtn, els.outputJsonBtn);
+        else setRadioPair(els.outputJsonBtn, els.outputNotesBtn);
 
-        els.wikiOptions.hidden = !isWiki;
-        els.tableFormatCard.hidden = isWiki;
-        els.outputFormatHelp.textContent = isWiki
-          ? "{ title, content, tags } for the Wiki's note import. Content is Markdown; tables become Markdown tables."
+        els.notesOptions.hidden = !isNotes;
+        els.tableFormatCard.hidden = isNotes;
+        els.outputFormatHelp.textContent = isNotes
+          ? "{ title, content, tags } note objects, as used by many note and wiki apps. Content is Markdown; tables become Markdown tables."
           : "Ordered content blocks (headings, paragraphs, lists, tables) for general use.";
 
         savePrefs();
         if (state.parsedDoc) renderOutput();
       }
 
-      function setWikiSplit(split) {
-        state.wikiSplit = split;
-        if (split) setRadioPair(els.wikiSplitBtn, els.wikiSingleBtn);
-        else setRadioPair(els.wikiSingleBtn, els.wikiSplitBtn);
+      function setNoteSplit(split) {
+        state.noteSplit = split;
+        if (split) setRadioPair(els.noteSplitBtn, els.noteSingleBtn);
+        else setRadioPair(els.noteSingleBtn, els.noteSplitBtn);
         savePrefs();
         if (state.parsedDoc) renderOutput();
       }
@@ -2500,9 +2500,9 @@
         try {
           localStorage.setItem(PREFS_KEY, JSON.stringify({
             output: state.output,
-            wikiSplit: state.wikiSplit,
-            nest: els.wikiNestBullets.checked,
-            subheadings: els.wikiSubheadings.checked,
+            noteSplit: state.noteSplit,
+            nest: els.noteNestBullets.checked,
+            subheadings: els.noteSubheadings.checked,
             tableFormat: state.tableFormat
           }));
         } catch (e) {
@@ -2518,11 +2518,11 @@
           prefs = null;
         }
         if (!prefs || typeof prefs !== "object") return;
-        if (typeof prefs.nest === "boolean") els.wikiNestBullets.checked = prefs.nest;
-        if (typeof prefs.subheadings === "boolean") els.wikiSubheadings.checked = prefs.subheadings;
+        if (typeof prefs.nest === "boolean") els.noteNestBullets.checked = prefs.nest;
+        if (typeof prefs.subheadings === "boolean") els.noteSubheadings.checked = prefs.subheadings;
         if (prefs.tableFormat) setTableFormat(prefs.tableFormat);
-        setWikiSplit(prefs.wikiSplit === true);
-        if (prefs.output) setOutput(prefs.output);
+        setNoteSplit(prefs.noteSplit === true || prefs.wikiSplit === true);
+        if (prefs.output) setOutput(prefs.output === "wiki" ? "notes" : prefs.output);
       }
 
       /**
@@ -2680,26 +2680,26 @@
         setTableFormat("arrays");
       });
 
-      // Output Format & Wiki Options
+      // Output Format & Note Options
       els.outputJsonBtn.addEventListener("click", function () {
         setOutput("json");
       });
-      els.outputWikiBtn.addEventListener("click", function () {
-        setOutput("wiki");
+      els.outputNotesBtn.addEventListener("click", function () {
+        setOutput("notes");
       });
-      els.wikiSingleBtn.addEventListener("click", function () {
-        setWikiSplit(false);
+      els.noteSingleBtn.addEventListener("click", function () {
+        setNoteSplit(false);
       });
-      els.wikiSplitBtn.addEventListener("click", function () {
-        setWikiSplit(true);
+      els.noteSplitBtn.addEventListener("click", function () {
+        setNoteSplit(true);
       });
-      [els.wikiNestBullets, els.wikiSubheadings].forEach(function (box) {
+      [els.noteNestBullets, els.noteSubheadings].forEach(function (box) {
         box.addEventListener("change", function () {
           savePrefs();
           if (state.parsedDoc) renderOutput();
         });
       });
-      [els.wikiTags, els.wikiDate].forEach(function (input) {
+      [els.noteTags, els.noteDate].forEach(function (input) {
         input.addEventListener("input", function () {
           if (state.parsedDoc) renderOutput();
         });

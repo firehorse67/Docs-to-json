@@ -9,7 +9,7 @@
  * vendored), so the whole app caches cleanly. Bump CACHE when shipping
  * changes so installed copies pick them up.
  */
-const CACHE = "docx-to-json-v1";
+const CACHE = "docx-to-json-v2";
 
 const APP_SHELL = [
   "./",

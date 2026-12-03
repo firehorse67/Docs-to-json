@@ -1,7 +1,7 @@
 {
   "name": "DOCX to JSON Converter",
   "short_name": "DOCX to JSON",
-  "description": "Convert Word (.docx) documents into structured JSON or Wiki notes, entirely in your browser. No uploads, works offline.",
+  "description": "Convert Word (.docx) documents into structured JSON or Markdown notes, entirely in your browser. No uploads, works offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

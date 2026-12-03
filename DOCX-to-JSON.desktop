@@ -2,13 +2,14 @@
 Type=Application
 Name=DOCX to JSON
 GenericName=Word Document Converter
-Comment=Convert Word documents to structured JSON or Wiki notes — entirely offline
-Keywords=docx;word;json;convert;wiki;markdown;document;
+Comment=Convert Word documents to structured JSON or Markdown notes — entirely offline
+Keywords=docx;word;json;convert;markdown;notes;document;
 
+# Template: the README's install command fills in @APP_DIR@ (this folder's
+# absolute path) and @APP_CLASS@ (the same path with "/" replaced by "_").
 # Launches as a standalone Chrome app window (no tabs or address bar).
-# Adjust the paths if you keep the app somewhere other than /path/to/Docs-to-json.
-Exec=google-chrome-stable --app=file:///path/to/Docs-to-json/index.html
-Icon=/path/to/Docs-to-json/icons/docx-json.svg
+Exec=google-chrome-stable --app=file://@APP_DIR@/index.html
+Icon=@APP_DIR@/icons/docx-json.svg
 
 Categories=Office;WordProcessor;
 Terminal=false
@@ -17,4 +18,4 @@ StartupNotify=true
 # Groups the window under this launcher (with its icon) in the taskbar instead
 # of a generic Chrome window. Chrome derives this class from the --app URL, so
 # it must match the Exec line above.
-StartupWMClass=chrome-file__path_to_Docs-to-json_index.html-Default
+StartupWMClass=chrome-file_@APP_CLASS@_index.html-Default
