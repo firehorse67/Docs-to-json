@@ -14,6 +14,11 @@ A self-contained, single-file web application (`index.html`) that converts Micro
   - `colspan` and `rowspan` expanded cleanly via an occupancy matrix
   - Non-breaking spaces and excess whitespace cleaned while keeping intentional line breaks
   - Extension and magic-byte validation for unsupported files (`.doc`, `.pdf`, corrupted/encrypted archives)
+- **Wiki Note Output**: Switch the output format to **Wiki Note** to produce `{ title, content, tags, date? }` for the Wiki's JSON note import (one note, or one note per top-level section).
+  - `title` is the document's single Heading 1, otherwise the file name; `content` is Markdown keeping bold, italics, links, lists and tables.
+  - Typed bullets (`•`) become Markdown list items, nested under items ending with a colon (optional).
+  - Short unpunctuated lines that introduce bullets become sub-headings (optional).
+  - Tags are comma-separated; spaces become hyphens so they work with `#label` search. Downloads as `<name>.wiki.json`.
 - **One-Click Copy & Download**: Syntax-highlighted live JSON preview, Copy to Clipboard (with `file://` fallback), and Download `.json` named after the original `.docx` file.
 
 ## Usage

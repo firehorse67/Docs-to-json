@@ -447,6 +447,61 @@
       box-shadow: var(--shadow-sm);
     }
 
+    /* Wiki note options */
+    .wiki-options {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .wiki-options[hidden] {
+      display: none;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .optional {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      font: inherit;
+      font-size: 0.88rem;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .check {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .check input {
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+
     /* =========================================================================
        Document Summary Card
        ========================================================================= */
@@ -795,9 +850,73 @@
           </div>
         </section>
 
+        <!-- Output Target Card -->
+        <section class="card" aria-label="Output format">
+          <h2 class="card-title">2. Output Format</h2>
+          <div class="option-group">
+            <div class="segmented" role="radiogroup" aria-label="Output format">
+              <button
+                id="outputJsonBtn"
+                class="segmented-btn active"
+                type="button"
+                role="radio"
+                aria-checked="true"
+              >
+                Structured JSON
+              </button>
+              <button
+                id="outputWikiBtn"
+                class="segmented-btn"
+                type="button"
+                role="radio"
+                aria-checked="false"
+              >
+                Wiki Note
+              </button>
+            </div>
+            <p id="outputFormatHelp" class="option-help">
+              Ordered content blocks (headings, paragraphs, lists, tables) for general use.
+            </p>
+          </div>
+
+          <div id="wikiOptions" class="wiki-options" hidden>
+            <label class="field">
+              <span class="option-label">Tags</span>
+              <input id="wikiTags" class="text-input" type="text" placeholder="e.g. project, meeting, minutes" autocomplete="off" />
+              <span class="option-help">Comma-separated; each becomes a label in the Wiki. Spaces become hyphens.</span>
+            </label>
+
+            <label class="field">
+              <span class="option-label">Date <span class="optional">(optional)</span></span>
+              <input id="wikiDate" class="text-input" type="date" />
+            </label>
+
+            <div class="field">
+              <span class="option-label">Notes</span>
+              <div class="segmented" role="radiogroup" aria-label="Number of notes">
+                <button id="wikiSingleBtn" class="segmented-btn active" type="button" role="radio" aria-checked="true">
+                  One note
+                </button>
+                <button id="wikiSplitBtn" class="segmented-btn" type="button" role="radio" aria-checked="false">
+                  Note per section
+                </button>
+              </div>
+            </div>
+
+            <label class="check">
+              <input id="wikiNestBullets" type="checkbox" checked />
+              <span>Nest typed bullets (•) under items ending with a colon</span>
+            </label>
+            <label class="check">
+              <input id="wikiSubheadings" type="checkbox" checked />
+              <span>Treat short lines introducing bullets as sub-headings</span>
+            </label>
+          </div>
+        </section>
+
         <!-- Conversion Options Card -->
-        <section class="card" aria-label="Conversion options">
-          <h2 class="card-title">2. Table Output Format</h2>
+        <section id="tableFormatCard" class="card" aria-label="Conversion options">
+          <h2 class="card-title">3. Table Output Format</h2>
           <div class="option-group">
             <div class="segmented" role="radiogroup" aria-label="Table output format">
               <button
@@ -940,6 +1059,8 @@
          Application State
          ======================================================================= */
       const state = {
+        output: "json",         // "json" (structured blocks) | "wiki" (Wiki note import)
+        wikiSplit: false,       // false: one note; true: one note per top-level section
         tableFormat: "objects", // "objects" (Key-Value) | "arrays" (2D Arrays)
         parsedDoc: null,        // { fileName, fileSize, convertedAt, blocks, skippedImages }
         formattedJson: "",      // Latest pretty-printed JSON string
@@ -967,6 +1088,18 @@
         errorTitle: document.getElementById("errorTitle"),
         errorMessage: document.getElementById("errorMessage"),
         errorCloseBtn: document.getElementById("errorCloseBtn"),
+
+        outputJsonBtn: document.getElementById("outputJsonBtn"),
+        outputWikiBtn: document.getElementById("outputWikiBtn"),
+        outputFormatHelp: document.getElementById("outputFormatHelp"),
+        wikiOptions: document.getElementById("wikiOptions"),
+        wikiTags: document.getElementById("wikiTags"),
+        wikiDate: document.getElementById("wikiDate"),
+        wikiSingleBtn: document.getElementById("wikiSingleBtn"),
+        wikiSplitBtn: document.getElementById("wikiSplitBtn"),
+        wikiNestBullets: document.getElementById("wikiNestBullets"),
+        wikiSubheadings: document.getElementById("wikiSubheadings"),
+        tableFormatCard: document.getElementById("tableFormatCard"),
 
         modeObjectsBtn: document.getElementById("modeObjectsBtn"),
         modeArraysBtn: document.getElementById("modeArraysBtn"),
@@ -1063,9 +1196,10 @@
        * Derives the output .json filename from the original .docx filename.
        */
       function getOutputJsonFileName(originalName) {
-        if (!originalName) return "document.json";
+        const suffix = state.output === "wiki" ? ".wiki.json" : ".json";
+        if (!originalName) return "document" + suffix;
         const base = originalName.replace(/\.docx$/i, "");
-        return (base || "document") + ".json";
+        return (base || "document") + suffix;
       }
 
       /**
@@ -1701,6 +1835,313 @@
       }
 
       /* =======================================================================
+         Wiki Note Output — { title, content (Markdown), tags, date? }
+         The Wiki's JSON import creates one note per object, parsing `content`
+         as Markdown with line breaks kept.
+         ======================================================================= */
+
+      // A typed bullet at the start of a line (optionally inside a bold/italic
+      // marker), e.g. "• Item", "**• Item:**", "- Item", "– Item".
+      const TYPED_BULLET_RE = /^(\*\*|\*|~~)?[ \t]*(?:[•▪◦‣●○■□·]|[-–](?=[ \t]))[ \t]*/;
+
+      function escapeMdInline(text) {
+        return text.replace(/([\\`*_~\[\]<>])/g, "\\$1");
+      }
+
+      // Stops a line being read as a heading, quote or list by Markdown.
+      function escapeMdLineStart(md) {
+        return md.replace(/^(\d+)([.)])(\s)/, "$1\\$2$3").replace(/^([#>+-])/, "\\$1");
+      }
+
+      // Wraps each line of `inner` in a Markdown marker, keeping outer spaces
+      // outside it ("** bold**" is not valid Markdown).
+      function wrapMd(inner, marker) {
+        return inner
+          .split("\n")
+          .map(function (line) {
+            const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(line);
+            return m[2] ? m[1] + marker + m[2] + marker + m[3] : line;
+          })
+          .join("\n");
+      }
+
+      /**
+       * Inline HTML → Markdown: keeps bold, italics, strikethrough and links;
+       * <br> becomes "\n"; media is skipped.
+       */
+      function inlineMd(node) {
+        if (!node) return "";
+        if (node.nodeType === Node.TEXT_NODE) {
+          return escapeMdInline(node.nodeValue || "");
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+        const tag = node.tagName.toUpperCase();
+        if (IGNORED_TAGS.has(tag)) return "";
+        if (tag === "BR") return "\n";
+
+        let inner = "";
+        for (let i = 0; i < node.childNodes.length; i++) {
+          inner += inlineMd(node.childNodes[i]);
+        }
+
+        if (tag === "STRONG" || tag === "B") return wrapMd(inner, "**");
+        if (tag === "EM" || tag === "I") return wrapMd(inner, "*");
+        if (tag === "S" || tag === "DEL" || tag === "STRIKE") return wrapMd(inner, "~~");
+        if (tag === "A") {
+          const href = (node.getAttribute("href") || "").trim();
+          // Internal anchors (footnote/bookmark links) have no meaning outside the document
+          if (href && href.charAt(0) !== "#" && inner.trim() && inner.indexOf("\n") === -1) {
+            return "[" + inner + "](" + href.replace(/[()\s]/g, encodeURIComponent) + ")";
+          }
+        }
+        return inner;
+      }
+
+      function plainFromMd(md) {
+        return md.replace(/\\(.)/g, "$1").replace(/[*~]/g, "").trim();
+      }
+
+      function listToMd(listEl, indent) {
+        const ordered = listEl.tagName.toUpperCase() === "OL";
+        const lines = [];
+        let number = 1;
+
+        for (let i = 0; i < listEl.children.length; i++) {
+          const li = listEl.children[i];
+          if (li.tagName.toUpperCase() !== "LI") continue;
+
+          const marker = ordered ? number++ + "." : "-";
+          const childIndent = indent + " ".repeat(marker.length + 1);
+          const textParts = [];
+          const nested = [];
+          let buffer = "";
+
+          for (let j = 0; j < li.childNodes.length; j++) {
+            const child = li.childNodes[j];
+            const tag = child.nodeType === Node.ELEMENT_NODE ? child.tagName.toUpperCase() : "";
+            if (tag === "UL" || tag === "OL") {
+              nested.push(child);
+            } else if (tag === "P" || tag === "DIV") {
+              if (buffer) textParts.push(buffer);
+              buffer = "";
+              textParts.push(inlineMd(child));
+            } else {
+              buffer += inlineMd(child);
+            }
+          }
+          if (buffer) textParts.push(buffer);
+
+          const itemLines = cleanText(textParts.join("\n")).split("\n").filter(Boolean);
+          lines.push(indent + marker + " " + escapeMdLineStart(itemLines[0] || ""));
+          for (let k = 1; k < itemLines.length; k++) {
+            lines.push(childIndent + itemLines[k]);
+          }
+          for (let n = 0; n < nested.length; n++) {
+            lines.push(listToMd(nested[n], childIndent));
+          }
+        }
+        return lines.join("\n");
+      }
+
+      function tableToMd(tableEl) {
+        const grid = parseTableToGrid(tableEl);
+        if (grid.length === 0) return "";
+        function row(cells) {
+          return "| " + cells.map(function (cell) {
+            return escapeMdInline(cell).replace(/\|/g, "\\|").replace(/\n/g, "<br>");
+          }).join(" | ") + " |";
+        }
+        const lines = [row(grid[0]), "| " + grid[0].map(function () { return "---"; }).join(" | ") + " |"];
+        for (let r = 1; r < grid.length; r++) lines.push(row(grid[r]));
+        return lines.join("\n");
+      }
+
+      /**
+       * Converts Mammoth's HTML into an ordered list of Markdown units:
+       *   { kind: "heading", level, md } | { kind: "para", md }
+       *   { kind: "bullet", md } (typed "•" lines) | { kind: "block", md } (lists, tables)
+       * Paragraphs are split at line breaks, since documents pasted from other
+       * tools often hold several typed bullets in one Word paragraph.
+       */
+      function htmlToMdUnits(htmlString) {
+        const doc = new DOMParser().parseFromString(htmlString, "text/html");
+        const units = [];
+
+        function pushLines(md) {
+          const lines = cleanText(md).split("\n");
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line) continue;
+            const m = TYPED_BULLET_RE.exec(line);
+            if (m) {
+              const rest = line.slice(m[0].length);
+              if (plainFromMd(rest)) {
+                units.push({ kind: "bullet", md: (m[1] || "") + escapeMdLineStart(rest) });
+              }
+            } else {
+              units.push({ kind: "para", md: escapeMdLineStart(line) });
+            }
+          }
+        }
+
+        function walk(container) {
+          for (let i = 0; i < container.childNodes.length; i++) {
+            const node = container.childNodes[i];
+            if (node.nodeType === Node.TEXT_NODE) {
+              pushLines(escapeMdInline(node.nodeValue || ""));
+              continue;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+
+            const tag = node.tagName.toUpperCase();
+            if (IGNORED_TAGS.has(tag)) continue;
+
+            if (/^H[1-6]$/.test(tag)) {
+              const md = cleanText(inlineMd(node)).replace(/\n+/g, " ");
+              if (md) units.push({ kind: "heading", level: parseInt(tag.charAt(1), 10), md: md });
+            } else if (tag === "UL" || tag === "OL") {
+              const md = listToMd(node, "");
+              if (md.trim()) units.push({ kind: "block", md: md });
+            } else if (tag === "TABLE") {
+              const md = tableToMd(node);
+              if (md) units.push({ kind: "block", md: md });
+            } else if (/^(BLOCKQUOTE|DIV|SECTION|ARTICLE)$/.test(tag) &&
+                Array.from(node.children).some(function (el) {
+                  return /^(P|H[1-6]|UL|OL|TABLE|DIV|BLOCKQUOTE|SECTION)$/.test(el.tagName.toUpperCase());
+                })) {
+              walk(node);
+            } else {
+              pushLines(inlineMd(node));
+            }
+          }
+        }
+
+        walk(doc.body);
+        return units;
+      }
+
+      function parseTags(raw) {
+        const seen = Object.create(null);
+        const tags = [];
+        String(raw || "").split(",").forEach(function (part) {
+          // Spaces would break the Wiki's #label search syntax
+          const tag = part.trim().replace(/\s+/g, "-");
+          if (tag && !seen[tag.toLowerCase()]) {
+            seen[tag.toLowerCase()] = true;
+            tags.push(tag);
+          }
+        });
+        return tags;
+      }
+
+      /**
+       * Builds Wiki note(s) from the document's Markdown units.
+       * Returns a single note object, or an array when splitting by section.
+       */
+      function buildWikiNotes(parsedDoc, opts) {
+        let units = parsedDoc.mdUnits.slice();
+
+        // Title: the document's only H1, else the file name
+        const h1s = units.filter(function (u) { return u.kind === "heading" && u.level === 1; });
+        let title = parsedDoc.fileName.replace(/\.docx$/i, "") || "Untitled";
+        if (h1s.length === 1) {
+          title = plainFromMd(h1s[0].md) || title;
+          units = units.filter(function (u) { return u !== h1s[0]; });
+        }
+
+        // Shift headings so the highest remaining level becomes ## (the note title is the #)
+        const levels = units.filter(function (u) { return u.kind === "heading"; }).map(function (u) { return u.level; });
+        const minLevel = levels.length ? Math.min.apply(null, levels) : 2;
+        units = units.map(function (u) {
+          return u.kind === "heading"
+            ? { kind: "heading", level: Math.min(6, u.level - minLevel + 2), md: u.md }
+            : u;
+        });
+
+        // Short unpunctuated lines that introduce bullets become sub-headings
+        if (opts.subheadings) {
+          let currentLevel = 1;
+          units = units.map(function (u, i) {
+            if (u.kind === "heading") {
+              if (!u.sub) currentLevel = u.level;
+              return u;
+            }
+            const next = units[i + 1];
+            const plain = plainFromMd(u.md);
+            if (u.kind === "para" && next && next.kind === "bullet" &&
+                plain.length <= 60 && !/[.:;,!?]$/.test(plain) && !/^[a-z]/.test(plain)) {
+              const md = u.md.replace(/^(\*\*|\*)([\s\S]+)\1$/, "$2");
+              return { kind: "heading", level: Math.min(6, currentLevel + 1), md: md, sub: true };
+            }
+            return u;
+          });
+        }
+
+        // Nest typed bullets: items after one ending in ":" are its children
+        let prevBullet = null;
+        units = units.map(function (u) {
+          if (u.kind !== "bullet") {
+            prevBullet = null;
+            return u;
+          }
+          const colon = /:\s*(\*\*|\*|~~)?$/.test(u.md);
+          let depth = 0;
+          if (opts.nest && prevBullet) {
+            if (prevBullet.colon) depth = prevBullet.depth + 1;
+            else if (!colon) depth = prevBullet.depth;
+          }
+          prevBullet = { colon: colon, depth: depth };
+          return { kind: "bullet", md: u.md, depth: depth };
+        });
+
+        function toMarkdown(list) {
+          let out = "";
+          for (let i = 0; i < list.length; i++) {
+            const u = list[i];
+            let text;
+            if (u.kind === "heading") text = "#".repeat(u.level) + " " + u.md;
+            else if (u.kind === "bullet") text = "  ".repeat(u.depth) + "- " + u.md;
+            else text = u.md;
+            if (out) out += u.kind === "bullet" && list[i - 1].kind === "bullet" ? "\n" : "\n\n";
+            out += text;
+          }
+          return out;
+        }
+
+        const base = { tags: parseTags(opts.tags) };
+        if (opts.date) base.date = opts.date;
+
+        function note(noteTitle, list) {
+          return Object.assign({ title: noteTitle, content: toMarkdown(list) }, base);
+        }
+
+        if (!opts.split) {
+          return note(title, units);
+        }
+
+        // One note per ## section; anything before the first section is its own note
+        const notes = [];
+        let current = { title: title, units: [] };
+        units.forEach(function (u) {
+          if (u.kind === "heading" && u.level === 2 && !u.sub) {
+            if (current.units.length) notes.push(current);
+            current = { title: title + " — " + plainFromMd(u.md), units: [] };
+          } else {
+            current.units.push(u);
+          }
+        });
+        if (current.units.length) notes.push(current);
+
+        return notes.map(function (n) {
+          // Lift sub-headings by one level now the section heading is the title
+          return note(n.title, n.units.map(function (u) {
+            return u.kind === "heading" ? Object.assign({}, u, { level: Math.max(2, u.level - 1) }) : u;
+          }));
+        });
+      }
+
+      /* =======================================================================
          DOCX Conversion Pipeline (FileReader API + Mammoth.js)
          ======================================================================= */
 
@@ -1804,6 +2245,7 @@
                 fileSize: file.size,
                 convertedAt: new Date().toISOString(),
                 blocks: blocks,
+                mdUnits: htmlToMdUnits(result.value || ""),
                 skippedImages: skippedCounter.count
               };
 
@@ -1869,7 +2311,15 @@
         }
 
         const doc = state.parsedDoc;
-        const outputObj = buildOutputObject(doc, state.tableFormat);
+        const outputObj = state.output === "wiki"
+          ? buildWikiNotes(doc, {
+              tags: els.wikiTags.value,
+              date: els.wikiDate.value,
+              split: state.wikiSplit,
+              nest: els.wikiNestBullets.checked,
+              subheadings: els.wikiSubheadings.checked
+            })
+          : buildOutputObject(doc, state.tableFormat);
         const prettyJson = JSON.stringify(outputObj, null, 2);
         state.formattedJson = prettyJson;
 
@@ -1913,7 +2363,12 @@
         const lineCount = prettyJson.split("\n").length;
         const jsonByteSize = new Blob([prettyJson]).size;
         els.previewFileTitle.textContent = getOutputJsonFileName(doc.fileName);
-        els.previewMeta.textContent = lineCount.toLocaleString() + " lines · " + formatBytes(jsonByteSize);
+        let notesMeta = "";
+        if (state.output === "wiki") {
+          const noteCount = Array.isArray(outputObj) ? outputObj.length : 1;
+          notesMeta = noteCount + " note" + (noteCount === 1 ? "" : "s") + " · ";
+        }
+        els.previewMeta.textContent = notesMeta + lineCount.toLocaleString() + " lines · " + formatBytes(jsonByteSize);
         els.previewMeta.style.display = "inline-block";
 
         els.emptyState.style.display = "none";
@@ -1936,6 +2391,8 @@
         state.parsedDoc = null;
         state.formattedJson = "";
         els.fileInput.value = "";
+        els.wikiTags.value = "";
+        els.wikiDate.value = "";
         hideError();
 
         els.summaryCard.classList.remove("visible");
@@ -1967,9 +2424,74 @@
           ? "Uses the first row of each table as object keys (<code>headers</code> + array of key-value <code>rows</code>)."
           : "Outputs every table row as a raw 2D array of cell strings (<code>rows: [[...]]</code>).";
 
+        savePrefs();
         if (state.parsedDoc) {
           renderOutput();
         }
+      }
+
+      function setRadioPair(activeBtn, inactiveBtn) {
+        activeBtn.classList.add("active");
+        activeBtn.setAttribute("aria-checked", "true");
+        inactiveBtn.classList.remove("active");
+        inactiveBtn.setAttribute("aria-checked", "false");
+      }
+
+      function setOutput(mode) {
+        if (mode !== "json" && mode !== "wiki") return;
+        state.output = mode;
+        const isWiki = mode === "wiki";
+        if (isWiki) setRadioPair(els.outputWikiBtn, els.outputJsonBtn);
+        else setRadioPair(els.outputJsonBtn, els.outputWikiBtn);
+
+        els.wikiOptions.hidden = !isWiki;
+        els.tableFormatCard.hidden = isWiki;
+        els.outputFormatHelp.textContent = isWiki
+          ? "{ title, content, tags } for the Wiki's note import. Content is Markdown; tables become Markdown tables."
+          : "Ordered content blocks (headings, paragraphs, lists, tables) for general use.";
+
+        savePrefs();
+        if (state.parsedDoc) renderOutput();
+      }
+
+      function setWikiSplit(split) {
+        state.wikiSplit = split;
+        if (split) setRadioPair(els.wikiSplitBtn, els.wikiSingleBtn);
+        else setRadioPair(els.wikiSingleBtn, els.wikiSplitBtn);
+        savePrefs();
+        if (state.parsedDoc) renderOutput();
+      }
+
+      // Output choices are remembered between visits (tags and date are per document)
+      const PREFS_KEY = "docx-to-json:prefs";
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify({
+            output: state.output,
+            wikiSplit: state.wikiSplit,
+            nest: els.wikiNestBullets.checked,
+            subheadings: els.wikiSubheadings.checked,
+            tableFormat: state.tableFormat
+          }));
+        } catch (e) {
+          /* storage unavailable (e.g. private mode) — preferences just aren't kept */
+        }
+      }
+
+      function loadPrefs() {
+        let prefs = null;
+        try {
+          prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+        } catch (e) {
+          prefs = null;
+        }
+        if (!prefs || typeof prefs !== "object") return;
+        if (typeof prefs.nest === "boolean") els.wikiNestBullets.checked = prefs.nest;
+        if (typeof prefs.subheadings === "boolean") els.wikiSubheadings.checked = prefs.subheadings;
+        if (prefs.tableFormat) setTableFormat(prefs.tableFormat);
+        setWikiSplit(prefs.wikiSplit === true);
+        if (prefs.output) setOutput(prefs.output);
       }
 
       /**
@@ -2127,11 +2649,38 @@
         setTableFormat("arrays");
       });
 
+      // Output Format & Wiki Options
+      els.outputJsonBtn.addEventListener("click", function () {
+        setOutput("json");
+      });
+      els.outputWikiBtn.addEventListener("click", function () {
+        setOutput("wiki");
+      });
+      els.wikiSingleBtn.addEventListener("click", function () {
+        setWikiSplit(false);
+      });
+      els.wikiSplitBtn.addEventListener("click", function () {
+        setWikiSplit(true);
+      });
+      [els.wikiNestBullets, els.wikiSubheadings].forEach(function (box) {
+        box.addEventListener("change", function () {
+          savePrefs();
+          if (state.parsedDoc) renderOutput();
+        });
+      });
+      [els.wikiTags, els.wikiDate].forEach(function (input) {
+        input.addEventListener("input", function () {
+          if (state.parsedDoc) renderOutput();
+        });
+      });
+
       // Preview Toolbar Actions
       els.copyBtn.addEventListener("click", copyJsonToClipboard);
       els.downloadBtn.addEventListener("click", downloadJsonFile);
       els.clearBtn.addEventListener("click", resetUI);
       els.errorCloseBtn.addEventListener("click", hideError);
+
+      loadPrefs();
     })();
   </script>
 </body>
