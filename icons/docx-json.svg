@@ -1,0 +1,21 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Document to JSON">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1e40af"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded-square app background -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Document with folded top-right corner -->
+  <path d="M148 88 H312 L384 160 V404 A20 20 0 0 1 364 424 H148 A20 20 0 0 1 128 404 V108 A20 20 0 0 1 148 88 Z" fill="#ffffff"/>
+  <path d="M312 88 V140 A20 20 0 0 0 332 160 H384 Z" fill="#bfdbfe"/>
+
+  <!-- JSON braces -->
+  <g fill="none" stroke="#1d4ed8" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M224 214 C206 214 200 222 200 239 L200 268 C200 279 193 286 180 286 C193 286 200 293 200 304 L200 333 C200 350 206 358 224 358"/>
+    <path d="M288 214 C306 214 312 222 312 239 L312 268 C312 279 319 286 332 286 C319 286 312 293 312 304 L312 333 C312 350 306 358 288 358"/>
+  </g>
+</svg>

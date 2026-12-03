@@ -3,16 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!--
+    Content-Security-Policy: makes "your files never leave your device" something
+    the browser enforces. connect-src 'none' blocks fetch, XHR, WebSocket and
+    beacons; scripts may only come from this folder or the inline <script> below.
+    Works under file:// and http(s). Extend this first if a feature needs a new
+    resource type.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
   <title>DOCX to JSON Converter — Local &amp; Client-Side</title>
 
   <!--
-    Mammoth.js (browser bundle) loaded from jsDelivr with an automatic cdnjs fallback.
-    No classic CORS attributes are used so the file works seamlessly over file:// as well as http(s)://.
+    PWA / favicon wiring. The manifest and service worker only take effect when
+    the app is served over http(s); opened via file:// (e.g. the KDE launcher's
+    Chrome --app window) they are ignored and the app still works fully.
   -->
-  <script
-    src="https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js"
-    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.0/mammoth.browser.min.js';document.head.appendChild(s);"
-  ></script>
+  <link rel="icon" href="icons/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="icons/docx-json.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#2563eb" />
+  <script>
+    // Chrome refuses to fetch a manifest from a file:// page (a console error),
+    // so link it only when served.
+    if (location.protocol.indexOf("http") === 0) {
+      var manifestLink = document.createElement("link");
+      manifestLink.rel = "manifest";
+      manifestLink.href = "manifest.webmanifest";
+      document.head.appendChild(manifestLink);
+    }
+  </script>
+
+  <!--
+    Mammoth.js 1.13.0 (browser bundle), vendored so the app makes no network
+    requests and works offline, including under file://. Byte-identical to the
+    npm/jsDelivr build (sha256 92914a3708cfdf1e62cb553d1856a7fedab21da83d8ee82845de2f897b368cab).
+    BSD-2-Clause licence in vendor/mammoth-LICENSE.
+    To update: npm pack mammoth@<version>, copy mammoth.browser.min.js into vendor/,
+    then bump CACHE in sw.js.
+  -->
+  <script src="vendor/mammoth.browser.min.js"></script>
 
   <style>
     /* =========================================================================
@@ -2182,7 +2213,7 @@
         if (typeof window.mammoth === "undefined") {
           showError(
             "Parser library unavailable",
-            "Mammoth.js could not be loaded from the CDN. Please check your internet connection and reload the page."
+            "Mammoth.js could not be loaded from vendor/mammoth.browser.min.js. Check the file is present next to index.html and reload the page."
           );
           return;
         }
@@ -2681,6 +2712,24 @@
       els.errorCloseBtn.addEventListener("click", hideError);
 
       loadPrefs();
+
+      // Installed PWA: .docx files opened with the app (file_handlers in the manifest)
+      if ("launchQueue" in window) {
+        window.launchQueue.setConsumer(function (launchParams) {
+          if (launchParams.files && launchParams.files.length > 0) {
+            launchParams.files[0].getFile().then(processFile);
+          }
+        });
+      }
+
+      // Offline support when served over http(s); not available under file://
+      if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("sw.js").catch(function () {
+            /* offline caching is optional */
+          });
+        });
+      }
     })();
   </script>
 </body>
