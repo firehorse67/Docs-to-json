@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOCX to JSON Converter — Local &amp; Client-Side</title>
+
+  <!--
+    Mammoth.js (browser bundle) loaded from jsDelivr with an automatic cdnjs fallback.
+    No classic CORS attributes are used so the file works seamlessly over file:// as well as http(s)://.
+  -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js"
+    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.0/mammoth.browser.min.js';document.head.appendChild(s);"
+  ></script>
+
+  <style>
+    /* =========================================================================
+       Design Tokens & Base Reset
+       ========================================================================= */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --success-border: #a7f3d0;
+
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+
+      --warning: #b45309;
+      --warning-soft: #fffbeb;
+      --warning-border: #fde68a;
+
+      /* Code Preview Theme (Dark Slate) */
+      --code-bg: #0f172a;
+      --code-header: #1e293b;
+      --code-border: #334155;
+      --code-text: #e2e8f0;
+      --code-key: #7dd3fc;
+      --code-string: #86efac;
+      --code-number: #fcd34d;
+      --code-boolean: #c4b5fd;
+      --code-null: #fca5a5;
+      --code-punct: #94a3b8;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
+        "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================================
+       Layout Shell
+       ========================================================================= */
+    .app-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-height: 100vh;
+    }
+
+    .app-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .privacy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      color: var(--success);
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .privacy-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    /* =========================================================================
+       Error / Warning Banner
+       ========================================================================= */
+    .alert {
+      display: none;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--danger-border);
+      background: var(--danger-soft);
+      color: #991b1b;
+      font-size: 0.9rem;
+    }
+
+    .alert.visible {
+      display: flex;
+    }
+
+    .alert-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--danger);
+    }
+
+    .alert-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .alert-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .alert-close {
+      background: transparent;
+      border: none;
+      color: #991b1b;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      line-height: 1;
+      font-size: 1.1rem;
+      opacity: 0.7;
+    }
+
+    .alert-close:hover {
+      opacity: 1;
+      background: rgba(220, 38, 38, 0.1);
+    }
+
+    /* =========================================================================
+       Main Two-Column Workspace
+       ========================================================================= */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 400px) 1fr;
+      gap: 20px;
+      flex: 1;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       Drag & Drop Zone
+       ========================================================================= */
+    .dropzone {
+      position: relative;
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 32px 20px;
+      text-align: center;
+      background: var(--bg-page);
+      cursor: pointer;
+      transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+      outline: none;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone:focus-visible {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+
+    .dropzone.drag-active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+    }
+
+    .dropzone-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dropzone-heading {
+      margin: 0 0 4px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .dropzone-sub {
+      margin: 0 0 16px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .file-input-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================================
+       Buttons
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-dark {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-dark:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-dark-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .btn-dark-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-dark.copied {
+      background: rgba(5, 150, 105, 0.25);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    /* =========================================================================
+       Options / Segmented Control
+       ========================================================================= */
+    .option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .option-help {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+    }
+
+    .segmented-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      text-align: center;
+    }
+
+    .segmented-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented-btn.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =========================================================================
+       Document Summary Card
+       ========================================================================= */
+    .summary-card {
+      display: none;
+    }
+
+    .summary-card.visible {
+      display: block;
+    }
+
+    .file-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      margin-bottom: 14px;
+    }
+
+    .file-pill-icon {
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .file-pill-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-pill-name {
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-pill-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-page);
+      border: 1px solid var(--border-color);
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .media-note {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+      color: var(--warning);
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .media-note.visible {
+      display: flex;
+    }
+
+    /* =========================================================================
+       JSON Output Preview Panel
+       ========================================================================= */
+    .preview-panel {
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      min-height: 560px;
+      max-height: calc(100vh - 150px);
+      overflow: hidden;
+    }
+
+    @media (max-width: 920px) {
+      .preview-panel {
+        min-height: 420px;
+        max-height: 70vh;
+      }
+    }
+
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--code-header);
+      border-bottom: 1px solid var(--code-border);
+    }
+
+    .preview-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .preview-title {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+    }
+
+    .preview-meta {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preview-body {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+    }
+
+    .empty-state {
+      height: 100%;
+      min-height: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      color: #94a3b8;
+    }
+
+    .empty-state-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      color: #64748b;
+    }
+
+    .empty-state h2 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 0.86rem;
+      max-width: 360px;
+      color: #94a3b8;
+    }
+
+    .loading-state {
+      display: none;
+      height: 100%;
+      min-height: 440px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: #cbd5e1;
+    }
+
+    .loading-state.visible {
+      display: flex;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid rgba(148, 163, 184, 0.25);
+      border-top-color: #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .json-output {
+      display: none;
+      margin: 0;
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--code-text);
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .json-output.visible {
+      display: block;
+    }
+
+    /* Syntax Highlighting Token Classes */
+    .tok-key { color: var(--code-key); }
+    .tok-str { color: var(--code-string); }
+    .tok-num { color: var(--code-number); }
+    .tok-bool { color: var(--code-boolean); }
+    .tok-null { color: var(--code-null); }
+    .tok-punct { color: var(--code-punct); }
+
+    .large-file-banner {
+      display: none;
+      padding: 8px 16px;
+      background: rgba(245, 158, 11, 0.14);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+      font-size: 0.78rem;
+    }
+
+    .large-file-banner.visible {
+      display: block;
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M8 13h2"></path>
+            <path d="M8 17h2"></path>
+            <path d="M14 13h2"></path>
+            <path d="M14 17h2"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>DOCX to JSON Converter</h1>
+          <p>Convert Microsoft Word (.docx) documents into clean, structured JSON — images &amp; media automatically discarded.</p>
+        </div>
+      </div>
+
+      <div class="privacy-badge" title="All file parsing runs exclusively in your browser's memory">
+        <span class="privacy-dot" aria-hidden="true"></span>
+        100% Client-Side &middot; Zero Uploads
+      </div>
+    </header>
+
+    <!-- Error Alert -->
+    <div id="errorAlert" class="alert" role="alert" aria-live="assertive">
+      <div class="alert-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
+      <div class="alert-body">
+        <div id="errorTitle" class="alert-title">Unable to process file</div>
+        <div id="errorMessage"></div>
+      </div>
+      <button id="errorCloseBtn" class="alert-close" type="button" aria-label="Dismiss error">&times;</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: Upload, Options, Stats -->
+      <aside class="sidebar">
+        <!-- Upload Card -->
+        <section class="card" aria-label="Upload DOCX file">
+          <h2 class="card-title">1. Select Document</h2>
+          <div
+            id="dropzone"
+            class="dropzone"
+            tabindex="0"
+            role="button"
+            aria-label="Drop a .docx file here or press Enter to browse"
+          >
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-heading">Drag &amp; drop a .docx file here</p>
+            <p class="dropzone-sub">or click to browse from your computer</p>
+            <button id="browseBtn" class="btn btn-primary" type="button">
+              Choose .docx File
+            </button>
+            <input
+              id="fileInput"
+              class="file-input-hidden"
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            />
+          </div>
+        </section>
+
+        <!-- Conversion Options Card -->
+        <section class="card" aria-label="Conversion options">
+          <h2 class="card-title">2. Table Output Format</h2>
+          <div class="option-group">
+            <div class="segmented" role="radiogroup" aria-label="Table output format">
+              <button
+                id="modeObjectsBtn"
+                class="segmented-btn active"
+                type="button"
+                role="radio"
+                aria-checked="true"
+                data-mode="objects"
+              >
+                Key-Value Objects
+              </button>
+              <button
+                id="modeArraysBtn"
+                class="segmented-btn"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-mode="arrays"
+              >
+                2D Arrays
+              </button>
+            </div>
+            <p id="tableFormatHelp" class="option-help">
+              Uses the first row of each table as object keys (<code>headers</code> + array of key-value <code>rows</code>).
+            </p>
+          </div>
+        </section>
+
+        <!-- Document Summary Card -->
+        <section id="summaryCard" class="card summary-card" aria-label="Document summary">
+          <h2 class="card-title">Document Summary</h2>
+          <div class="file-pill">
+            <div class="file-pill-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </div>
+            <div class="file-pill-info">
+              <div id="summaryFileName" class="file-pill-name"></div>
+              <div id="summaryFileMeta" class="file-pill-meta"></div>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div id="statHeadings" class="stat-value">0</div>
+              <div class="stat-label">Headings</div>
+            </div>
+            <div class="stat-box">
+              <div id="statParagraphs" class="stat-value">0</div>
+              <div class="stat-label">Paragraphs</div>
+            </div>
+            <div class="stat-box">
+              <div id="statLists" class="stat-value">0</div>
+              <div class="stat-label">Lists</div>
+            </div>
+            <div class="stat-box">
+              <div id="statTables" class="stat-value">0</div>
+              <div class="stat-label">Tables</div>
+            </div>
+          </div>
+
+          <div id="mediaSkippedNote" class="media-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="3" x2="21" y2="21"></line>
+            </svg>
+            <span id="mediaSkippedText"></span>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Panel: Live JSON Preview -->
+      <section class="preview-panel" aria-label="JSON output preview">
+        <div class="preview-toolbar">
+          <div class="preview-title-group">
+            <span id="previewFileTitle" class="preview-title">output.json</span>
+            <span id="previewMeta" class="preview-meta" style="display: none;"></span>
+          </div>
+          <div class="preview-actions">
+            <button id="clearBtn" class="btn btn-dark" type="button" disabled>
+              Clear
+            </button>
+            <button id="copyBtn" class="btn btn-dark" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copyBtnLabel">Copy JSON</span>
+            </button>
+            <button id="downloadBtn" class="btn btn-dark-primary" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Download .json
+            </button>
+          </div>
+        </div>
+
+        <div id="largeFileBanner" class="large-file-banner">
+          Syntax highlighting paused for large JSON output to keep the browser responsive. Copy and Download include the full formatted JSON.
+        </div>
+
+        <div class="preview-body">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+              </svg>
+            </div>
+            <h2>No document loaded yet</h2>
+            <p>Drop a Word (.docx) file on the left to inspect its structured JSON output immediately.</p>
+          </div>
+
+          <div id="loadingState" class="loading-state" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <span>Parsing document locally in memory&hellip;</span>
+          </div>
+
+          <pre id="jsonOutput" class="json-output" tabindex="0"></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      Runs completely locally via the Browser FileReader API &amp; Mammoth.js. Your files never leave your device.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         Application State
+         ======================================================================= */
+      const state = {
+        tableFormat: "objects", // "objects" (Key-Value) | "arrays" (2D Arrays)
+        parsedDoc: null,        // { fileName, fileSize, convertedAt, blocks, skippedImages }
+        formattedJson: "",      // Latest pretty-printed JSON string
+        copyTimeoutId: null
+      };
+
+      // Threshold (in characters) above which syntax highlighting falls back to plain text
+      const HIGHLIGHT_CHAR_LIMIT = 450000;
+
+      // Media and non-content HTML tags that should always be skipped
+      const IGNORED_TAGS = new Set([
+        "IMG", "SVG", "PICTURE", "VIDEO", "AUDIO", "CANVAS",
+        "OBJECT", "EMBED", "IFRAME", "SCRIPT", "STYLE", "NOSCRIPT"
+      ]);
+
+      /* =======================================================================
+         DOM References
+         ======================================================================= */
+      const els = {
+        dropzone: document.getElementById("dropzone"),
+        browseBtn: document.getElementById("browseBtn"),
+        fileInput: document.getElementById("fileInput"),
+
+        errorAlert: document.getElementById("errorAlert"),
+        errorTitle: document.getElementById("errorTitle"),
+        errorMessage: document.getElementById("errorMessage"),
+        errorCloseBtn: document.getElementById("errorCloseBtn"),
+
+        modeObjectsBtn: document.getElementById("modeObjectsBtn"),
+        modeArraysBtn: document.getElementById("modeArraysBtn"),
+        tableFormatHelp: document.getElementById("tableFormatHelp"),
+
+        summaryCard: document.getElementById("summaryCard"),
+        summaryFileName: document.getElementById("summaryFileName"),
+        summaryFileMeta: document.getElementById("summaryFileMeta"),
+        statHeadings: document.getElementById("statHeadings"),
+        statParagraphs: document.getElementById("statParagraphs"),
+        statLists: document.getElementById("statLists"),
+        statTables: document.getElementById("statTables"),
+        mediaSkippedNote: document.getElementById("mediaSkippedNote"),
+        mediaSkippedText: document.getElementById("mediaSkippedText"),
+
+        previewFileTitle: document.getElementById("previewFileTitle"),
+        previewMeta: document.getElementById("previewMeta"),
+        largeFileBanner: document.getElementById("largeFileBanner"),
+        emptyState: document.getElementById("emptyState"),
+        loadingState: document.getElementById("loadingState"),
+        jsonOutput: document.getElementById("jsonOutput"),
+
+        clearBtn: document.getElementById("clearBtn"),
+        copyBtn: document.getElementById("copyBtn"),
+        copyBtnLabel: document.getElementById("copyBtnLabel"),
+        downloadBtn: document.getElementById("downloadBtn")
+      };
+
+      /* =======================================================================
+         Text Cleaning & Formatting Utilities
+         ======================================================================= */
+
+      /**
+       * Cleans extracted text by normalizing non-breaking spaces, stripping
+       * zero-width characters and excess horizontal whitespace, while preserving
+       * intentional line breaks (\n).
+       *
+       * @param {string} raw
+       * @returns {string}
+       */
+      function cleanText(raw) {
+        if (!raw) return "";
+
+        const normalized = String(raw)
+          // Replace non-breaking and unusual Unicode whitespace with standard spaces
+          .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ")
+          // Strip invisible zero-width characters and BOM
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          // Normalize CRLF / CR line endings to LF
+          .replace(/\r\n?/g, "\n");
+
+        // Clean each line individually so intentional line breaks are preserved
+        const lines = normalized.split("\n").map(function (line) {
+          return line.replace(/[ \t\f\v]+/g, " ").trim();
+        });
+
+        // Trim leading and trailing blank lines
+        while (lines.length > 0 && lines[0] === "") {
+          lines.shift();
+        }
+        while (lines.length > 0 && lines[lines.length - 1] === "") {
+          lines.pop();
+        }
+
+        // Collapse multiple consecutive blank lines to a single newline
+        const compact = [];
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i] === "" && compact.length > 0 && compact[compact.length - 1] === "") {
+            continue;
+          }
+          compact.push(lines[i]);
+        }
+
+        return compact.join("\n");
+      }
+
+      /**
+       * Formats a byte count into a human-readable file size string.
+       */
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+        if (bytes < 1024) return bytes + " B";
+        const units = ["KB", "MB", "GB"];
+        let value = bytes / 1024;
+        let idx = 0;
+        while (value >= 1024 && idx < units.length - 1) {
+          value /= 1024;
+          idx++;
+        }
+        return value.toFixed(value >= 10 ? 1 : 2) + " " + units[idx];
+      }
+
+      /**
+       * Derives the output .json filename from the original .docx filename.
+       */
+      function getOutputJsonFileName(originalName) {
+        if (!originalName) return "document.json";
+        const base = originalName.replace(/\.docx$/i, "");
+        return (base || "document") + ".json";
+      }
+
+      /**
+       * Escapes special HTML characters for safe injection into <pre>.
+       */
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      /**
+       * Lightweight, zero-dependency syntax highlighter for pretty-printed JSON.
+       */
+      function highlightJson(jsonStr) {
+        const escaped = escapeHtml(jsonStr);
+        const tokenRegex =
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|[{}\[\],:])/g;
+
+        return escaped.replace(tokenRegex, function (match) {
+          if (/^"/.test(match)) {
+            if (/:$/.test(match)) {
+              // Separate the key string from the trailing colon
+              const colonIdx = match.lastIndexOf(":");
+              const keyPart = match.slice(0, colonIdx);
+              const colonPart = match.slice(colonIdx);
+              return '<span class="tok-key">' + keyPart + '</span><span class="tok-punct">' + colonPart + "</span>";
+            }
+            return '<span class="tok-str">' + match + "</span>";
+          }
+          if (/^(true|false)$/.test(match)) {
+            return '<span class="tok-bool">' + match + "</span>";
+          }
+          if (match === "null") {
+            return '<span class="tok-null">' + match + "</span>";
+          }
+          if (/^[{}\[\],:]$/.test(match)) {
+            return '<span class="tok-punct">' + match + "</span>";
+          }
+          return '<span class="tok-num">' + match + "</span>";
+        });
+      }
+
+      /* =======================================================================
+         File Validation (Extension + Binary Signature Checks)
+         ======================================================================= */
+
+      /**
+       * Validates the selected File object before reading.
+       * Returns null when valid, or { title, message } when invalid.
+       */
+      function validateFileBeforeRead(file) {
+        if (!file) {
+          return {
+            title: "No file selected",
+            message: "Please choose or drop a valid Microsoft Word (.docx) file."
+          };
+        }
+
+        const name = file.name || "";
+        const dotIdx = name.lastIndexOf(".");
+        const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : "";
+
+        if (ext === ".doc") {
+          return {
+            title: "Legacy .doc format is not supported",
+            message:
+              '"' + name + '" is a legacy binary Word (.doc) file. Please open it in Microsoft Word, LibreOffice, or Google Docs and re-save it as a modern .docx file.'
+          };
+        }
+
+        if (ext === ".pdf") {
+          return {
+            title: "PDF files are not supported",
+            message:
+              '"' + name + '" is a PDF document. This converter only accepts Microsoft Word (.docx) files.'
+          };
+        }
+
+        if (ext !== ".docx") {
+          return {
+            title: "Unsupported file type",
+            message:
+              '"' + name + '" (' + (ext || "no extension") + ') is not supported. Please upload a Microsoft Word (.docx) file.'
+          };
+        }
+
+        if (file.size === 0) {
+          return {
+            title: "Empty file",
+            message: '"' + name + '" is 0 bytes and does not contain any readable document data.'
+          };
+        }
+
+        return null;
+      }
+
+      /**
+       * Inspects the leading magic bytes of the ArrayBuffer to catch misnamed
+       * .doc, .pdf, or encrypted/corrupted files before passing to Mammoth.
+       */
+      function validateMagicBytes(arrayBuffer, fileName) {
+        const bytes = new Uint8Array(arrayBuffer.slice(0, 8));
+        if (bytes.length < 4) {
+          return {
+            title: "Invalid or truncated .docx file",
+            message: '"' + fileName + '" is too small to be a valid Word (.docx) archive.'
+          };
+        }
+
+        // Valid .docx files are OpenXML ZIP archives starting with "PK" (0x50 0x4B)
+        const isZip =
+          bytes[0] === 0x50 &&
+          bytes[1] === 0x4b &&
+          (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
+          (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08);
+
+        if (isZip) {
+          return null;
+        }
+
+        // OLE2 Compound Document signature (legacy binary .doc or password-protected .docx)
+        const isOle2 =
+          bytes.length >= 8 &&
+          bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0 &&
+          bytes[4] === 0xa1 && bytes[5] === 0xb1 && bytes[6] === 0x1a && bytes[7] === 0xe1;
+
+        if (isOle2) {
+          return {
+            title: "Legacy binary .doc or password-protected file detected",
+            message:
+              '"' + fileName + '" uses the OLE2 binary format (either a renamed legacy .doc file or an encrypted/password-protected .docx). Please remove password protection or re-save it as an unencrypted .docx file.'
+          };
+        }
+
+        // PDF signature ("%PDF")
+        const isPdf =
+          bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+
+        if (isPdf) {
+          return {
+            title: "PDF file detected",
+            message:
+              '"' + fileName + '" appears to be a PDF file renamed with a .docx extension. Only genuine Word (.docx) documents are supported.'
+          };
+        }
+
+        return {
+          title: "Invalid .docx file",
+          message:
+            '"' + fileName + '" does not appear to be a valid OpenXML (.docx) archive. The file may be corrupted or in an unsupported format.'
+        };
+      }
+
+      /* =======================================================================
+         DOM Extraction Helpers (Text, Lists, Tables with colspan/rowspan)
+         ======================================================================= */
+
+      /**
+       * Extracts inline text from a DOM node, converting <br> tags to \n and
+       * skipping all embedded media tags.
+       */
+      function extractInlineRaw(node) {
+        if (!node) return "";
+        if (node.nodeType === Node.TEXT_NODE) {
+          return node.nodeValue || "";
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          return "";
+        }
+
+        const tag = node.tagName.toUpperCase();
+        if (IGNORED_TAGS.has(tag)) {
+          return "";
+        }
+        if (tag === "BR") {
+          return "\n";
+        }
+
+        let out = "";
+        for (let i = 0; i < node.childNodes.length; i++) {
+          out += extractInlineRaw(node.childNodes[i]);
+        }
+        return out;
+      }
+
+      /**
+       * Extracts clean text from a table cell (<td> or <th>).
+       * - Joins multiple paragraphs/blocks inside a single cell with "\n".
+       * - Handles nested lists and nested tables cleanly.
+       * - Returns "" for empty cells so column alignment is preserved.
+       */
+      function extractCellText(cellEl) {
+        const blockSegments = [];
+        let inlineBuffer = "";
+
+        function flushInlineBuffer() {
+          const cleaned = cleanText(inlineBuffer);
+          if (cleaned) {
+            blockSegments.push(cleaned);
+          }
+          inlineBuffer = "";
+        }
+
+        function walkCellChildren(parent) {
+          for (let i = 0; i < parent.childNodes.length; i++) {
+            const child = parent.childNodes[i];
+
+            if (child.nodeType === Node.TEXT_NODE) {
+              inlineBuffer += child.nodeValue || "";
+              continue;
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE) {
+              continue;
+            }
+
+            const tag = child.tagName.toUpperCase();
+            if (IGNORED_TAGS.has(tag)) {
+              continue;
+            }
+
+            if (tag === "BR") {
+              inlineBuffer += "\n";
+            } else if (tag === "P" || tag === "DIV" || /^H[1-6]$/.test(tag) || tag === "BLOCKQUOTE") {
+              flushInlineBuffer();
+              const blockText = cleanText(extractInlineRaw(child));
+              if (blockText) {
+                blockSegments.push(blockText);
+              }
+            } else if (tag === "UL" || tag === "OL") {
+              flushInlineBuffer();
+              const listLines = flattenListForCell(child);
+              for (let j = 0; j < listLines.length; j++) {
+                blockSegments.push(listLines[j]);
+              }
+            } else if (tag === "TABLE") {
+              flushInlineBuffer();
+              const nestedGrid = parseTableToGrid(child);
+              for (let r = 0; r < nestedGrid.length; r++) {
+                const rowText = nestedGrid[r].filter(Boolean).join(" | ");
+                if (rowText) {
+                  blockSegments.push(rowText);
+                }
+              }
+            } else {
+              // Inline formatting element (strong, em, span, a, sup, sub, etc.)
+              inlineBuffer += extractInlineRaw(child);
+            }
+          }
+        }
+
+        walkCellChildren(cellEl);
+        flushInlineBuffer();
+
+        return blockSegments.join("\n");
+      }
+
+      /**
+       * Flattens a list appearing inside a table cell into individual clean lines.
+       */
+      function flattenListForCell(listEl) {
+        const lines = [];
+        for (let i = 0; i < listEl.children.length; i++) {
+          const li = listEl.children[i];
+          if (li.tagName.toUpperCase() !== "LI") continue;
+
+          const parts = [];
+          const nested = [];
+          for (let j = 0; j < li.childNodes.length; j++) {
+            const child = li.childNodes[j];
+            if (child.nodeType === Node.ELEMENT_NODE) {
+              const tag = child.tagName.toUpperCase();
+              if (tag === "UL" || tag === "OL") {
+                nested.push(child);
+                continue;
+              }
+              if (tag === "P") {
+                const pText = cleanText(extractInlineRaw(child));
+                if (pText) parts.push(pText);
+                continue;
+              }
+            }
+            const t = cleanText(extractInlineRaw(child));
+            if (t) parts.push(t);
+          }
+
+          const itemText = cleanText(parts.join("\n"));
+          if (itemText) lines.push(itemText);
+
+          for (let k = 0; k < nested.length; k++) {
+            const subLines = flattenListForCell(nested[k]);
+            for (let m = 0; m < subLines.length; m++) {
+              lines.push(subLines[m]);
+            }
+          }
+        }
+        return lines;
+      }
+
+      /**
+       * Collects direct <tr> rows of a <table> (through thead/tbody/tfoot)
+       * without accidentally grabbing rows from nested tables.
+       */
+      function getDirectTableRows(tableEl) {
+        const rows = [];
+        for (let i = 0; i < tableEl.children.length; i++) {
+          const child = tableEl.children[i];
+          const tag = child.tagName.toUpperCase();
+          if (tag === "TR") {
+            rows.push(child);
+          } else if (tag === "THEAD" || tag === "TBODY" || tag === "TFOOT") {
+            for (let j = 0; j < child.children.length; j++) {
+              if (child.children[j].tagName.toUpperCase() === "TR") {
+                rows.push(child.children[j]);
+              }
+            }
+          }
+        }
+        return rows;
+      }
+
+      /**
+       * Parses an HTML <table> into a normalized rectangular 2D array of strings.
+       * - Expands colspan and rowspan accurately using an occupancy matrix so
+       *   subsequent cells never shift out of alignment.
+       * - Preserves empty cells as "".
+       * - Pads every row to the maximum column width.
+       */
+      function parseTableToGrid(tableEl) {
+        const trElements = getDirectTableRows(tableEl);
+        const grid = [];
+        const occupied = [];
+
+        for (let r = 0; r < trElements.length; r++) {
+          if (!grid[r]) grid[r] = [];
+          if (!occupied[r]) occupied[r] = [];
+
+          let colIndex = 0;
+          const tr = trElements[r];
+
+          for (let i = 0; i < tr.children.length; i++) {
+            const cell = tr.children[i];
+            const tag = cell.tagName.toUpperCase();
+            if (tag !== "TD" && tag !== "TH") continue;
+
+            // Skip past columns already occupied by a prior row's rowspan
+            while (occupied[r][colIndex]) {
+              colIndex++;
+            }
+
+            const rawColspan = parseInt(cell.getAttribute("colspan") || "1", 10);
+            const rawRowspan = parseInt(cell.getAttribute("rowspan") || "1", 10);
+            const colspan = Number.isFinite(rawColspan) && rawColspan > 0 ? rawColspan : 1;
+            const rowspan = Number.isFinite(rawRowspan) && rawRowspan > 0 ? rawRowspan : 1;
+
+            const cellText = extractCellText(cell);
+
+            for (let dr = 0; dr < rowspan; dr++) {
+              const targetR = r + dr;
+              if (!grid[targetR]) grid[targetR] = [];
+              if (!occupied[targetR]) occupied[targetR] = [];
+
+              for (let dc = 0; dc < colspan; dc++) {
+                const targetC = colIndex + dc;
+                occupied[targetR][targetC] = true;
+                // Fill spanned coordinates with the cell's value so every row
+                // remains self-contained and aligned.
+                grid[targetR][targetC] = cellText;
+              }
+            }
+
+            colIndex += colspan;
+          }
+        }
+
+        // Compute maximum column count across all rows
+        let maxCols = 0;
+        for (let r = 0; r < grid.length; r++) {
+          if (grid[r].length > maxCols) {
+            maxCols = grid[r].length;
+          }
+        }
+
+        if (maxCols === 0) {
+          return [];
+        }
+
+        // Normalize every row to exactly maxCols entries, preserving empty slots as ""
+        const normalizedGrid = [];
+        for (let r = 0; r < grid.length; r++) {
+          const row = [];
+          for (let c = 0; c < maxCols; c++) {
+            const val = grid[r][c];
+            row.push(typeof val === "string" ? val : "");
+          }
+          normalizedGrid.push(row);
+        }
+
+        return normalizedGrid;
+      }
+
+      /**
+       * Parses a <ul> or <ol> element into a structured list block.
+       * Flat lists produce clean string arrays: ["First item", "Second item"].
+       * Items containing nested sublists preserve hierarchy without data loss.
+       */
+      function parseListElement(listEl) {
+        const ordered = listEl.tagName.toUpperCase() === "OL";
+        const items = [];
+
+        for (let i = 0; i < listEl.children.length; i++) {
+          const child = listEl.children[i];
+          if (child.tagName.toUpperCase() !== "LI") continue;
+
+          const textParts = [];
+          let inlineBuffer = "";
+          const nestedLists = [];
+
+          function flushInline() {
+            const cleaned = cleanText(inlineBuffer);
+            if (cleaned) textParts.push(cleaned);
+            inlineBuffer = "";
+          }
+
+          for (let j = 0; j < child.childNodes.length; j++) {
+            const node = child.childNodes[j];
+
+            if (node.nodeType === Node.TEXT_NODE) {
+              inlineBuffer += node.nodeValue || "";
+              continue;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+              continue;
+            }
+
+            const tag = node.tagName.toUpperCase();
+            if (IGNORED_TAGS.has(tag)) {
+              continue;
+            }
+
+            if (tag === "UL" || tag === "OL") {
+              flushInline();
+              const sub = parseListElement(node);
+              if (sub.items.length > 0) {
+                nestedLists.push(sub);
+              }
+            } else if (tag === "P" || tag === "DIV") {
+              flushInline();
+              const pText = cleanText(extractInlineRaw(node));
+              if (pText) textParts.push(pText);
+            } else if (tag === "BR") {
+              inlineBuffer += "\n";
+            } else {
+              inlineBuffer += extractInlineRaw(node);
+            }
+          }
+
+          flushInline();
+          const itemText = textParts.join("\n");
+
+          if (nestedLists.length === 0) {
+            if (itemText) {
+              items.push(itemText);
+            }
+          } else {
+            const entry = { text: itemText };
+            if (nestedLists.length === 1) {
+              entry.sublist = {
+                ordered: nestedLists[0].ordered,
+                items: nestedLists[0].items
+              };
+            } else {
+              entry.sublists = nestedLists.map(function (sub) {
+                return { ordered: sub.ordered, items: sub.items };
+              });
+            }
+            items.push(entry);
+          }
+        }
+
+        return {
+          type: "list",
+          ordered: ordered,
+          items: items
+        };
+      }
+
+      /**
+       * Sequentially walks the parsed HTML body and converts it into an ordered
+       * array of intermediate content blocks (preserving exact document order).
+       */
+      function parseHtmlToBlocks(htmlString) {
+        // DOMParser builds an inert document without fetching any external URLs
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlString, "text/html");
+        const blocks = [];
+
+        function walkContainer(container) {
+          for (let i = 0; i < container.childNodes.length; i++) {
+            const node = container.childNodes[i];
+
+            if (node.nodeType === Node.TEXT_NODE) {
+              const strayText = cleanText(node.nodeValue || "");
+              if (strayText) {
+                blocks.push({ type: "paragraph", text: strayText });
+              }
+              continue;
+            }
+
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+              continue;
+            }
+
+            const tag = node.tagName.toUpperCase();
+            if (IGNORED_TAGS.has(tag)) {
+              continue;
+            }
+
+            if (/^H[1-6]$/.test(tag)) {
+              const text = cleanText(extractInlineRaw(node));
+              if (text) {
+                blocks.push({
+                  type: "heading",
+                  level: parseInt(tag.charAt(1), 10),
+                  text: text
+                });
+              }
+            } else if (tag === "P") {
+              const text = cleanText(extractInlineRaw(node));
+              if (text) {
+                blocks.push({ type: "paragraph", text: text });
+              }
+            } else if (tag === "UL" || tag === "OL") {
+              const listBlock = parseListElement(node);
+              if (listBlock.items.length > 0) {
+                blocks.push(listBlock);
+              }
+            } else if (tag === "TABLE") {
+              const grid = parseTableToGrid(node);
+              if (grid.length > 0) {
+                blocks.push({ type: "table", grid: grid });
+              }
+            } else if (tag === "BLOCKQUOTE" || tag === "DIV" || tag === "SECTION" || tag === "ARTICLE") {
+              // Recurse into wrapper containers so nested blocks stay in order
+              const hasBlockChildren = Array.from(node.children).some(function (el) {
+                return /^(P|H[1-6]|UL|OL|TABLE|DIV|BLOCKQUOTE|SECTION)$/.test(el.tagName.toUpperCase());
+              });
+              if (hasBlockChildren) {
+                walkContainer(node);
+              } else {
+                const text = cleanText(extractInlineRaw(node));
+                if (text) {
+                  blocks.push({ type: "paragraph", text: text });
+                }
+              }
+            } else {
+              // Fallback for any other element containing text
+              const text = cleanText(extractInlineRaw(node));
+              if (text) {
+                blocks.push({ type: "paragraph", text: text });
+              }
+            }
+          }
+        }
+
+        walkContainer(doc.body);
+        return blocks;
+      }
+
+      /* =======================================================================
+         Final JSON Schema Assembly (with Live Table Format Switching)
+         ======================================================================= */
+
+      /**
+       * Converts a normalized 2D table grid into either:
+       *  - Key-Value Objects: { type: "table", headers: [...], rows: [{...}] }
+       *  - 2D Arrays:         { type: "table", rows: [[...], [...]] }
+       */
+      function formatTableBlock(grid, mode) {
+        if (mode === "arrays") {
+          return {
+            type: "table",
+            rows: grid.map(function (row) {
+              return row.slice();
+            })
+          };
+        }
+
+        // Key-Value Objects mode: use first row as keys
+        const rawHeaders = grid[0] || [];
+        const usedCounts = Object.create(null);
+        const headers = rawHeaders.map(function (cell, idx) {
+          // Collapse any multiline header label to a single clean key string
+          const baseName = cleanText(cell).replace(/\n+/g, " ") || ("Column " + (idx + 1));
+          const count = (usedCounts[baseName] || 0) + 1;
+          usedCounts[baseName] = count;
+          return count === 1 ? baseName : baseName + " (" + count + ")";
+        });
+
+        const dataRows = [];
+        for (let r = 1; r < grid.length; r++) {
+          const rowObj = {};
+          for (let c = 0; c < headers.length; c++) {
+            rowObj[headers[c]] = typeof grid[r][c] === "string" ? grid[r][c] : "";
+          }
+          dataRows.push(rowObj);
+        }
+
+        return {
+          type: "table",
+          headers: headers,
+          rows: dataRows
+        };
+      }
+
+      /**
+       * Builds the final JSON output object matching the required schema.
+       */
+      function buildOutputObject(parsedDoc, tableFormat) {
+        const content = parsedDoc.blocks.map(function (block) {
+          if (block.type === "table") {
+            return formatTableBlock(block.grid, tableFormat);
+          }
+          return block;
+        });
+
+        return {
+          fileName: parsedDoc.fileName,
+          convertedAt: parsedDoc.convertedAt,
+          content: content
+        };
+      }
+
+      /* =======================================================================
+         DOCX Conversion Pipeline (FileReader API + Mammoth.js)
+         ======================================================================= */
+
+      /**
+       * Recursively strips all image nodes from Mammoth's intermediate document
+       * AST before HTML serialization so images are never read or Base64-encoded.
+       */
+      function createImageStripper(counter) {
+        function stripElement(element) {
+          if (!element || typeof element !== "object") {
+            return element;
+          }
+          if (Array.isArray(element.children)) {
+            const nextChildren = [];
+            for (let i = 0; i < element.children.length; i++) {
+              const child = element.children[i];
+              if (child && child.type === "image") {
+                counter.count++;
+                continue;
+              }
+              nextChildren.push(stripElement(child));
+            }
+            return Object.assign({}, element, { children: nextChildren });
+          }
+          return element;
+        }
+        return stripElement;
+      }
+
+      /**
+       * Reads the uploaded .docx file locally via FileReader and converts it
+       * to structured JSON using Mammoth.js.
+       */
+      function processFile(file) {
+        hideError();
+
+        // 1. Ensure Mammoth.js finished loading from CDN
+        if (typeof window.mammoth === "undefined") {
+          showError(
+            "Parser library unavailable",
+            "Mammoth.js could not be loaded from the CDN. Please check your internet connection and reload the page."
+          );
+          return;
+        }
+
+        // 2. Validate file type & size before reading
+        const preError = validateFileBeforeRead(file);
+        if (preError) {
+          showError(preError.title, preError.message);
+          return;
+        }
+
+        setLoading(true);
+
+        // 3. Read file locally into an ArrayBuffer via the FileReader API
+        const reader = new FileReader();
+
+        reader.onerror = function () {
+          setLoading(false);
+          showError(
+            "Failed to read file",
+            'Could not read "' + file.name + '" from your local filesystem. Please verify file permissions and try again.'
+          );
+        };
+
+        reader.onload = function (loadEvent) {
+          const arrayBuffer = loadEvent.target.result;
+
+          // 4. Verify OpenXML ZIP magic bytes
+          const magicError = validateMagicBytes(arrayBuffer, file.name);
+          if (magicError) {
+            setLoading(false);
+            showError(magicError.title, magicError.message);
+            return;
+          }
+
+          // 5. Configure Mammoth to explicitly skip/discard all embedded images
+          const skippedCounter = { count: 0 };
+          const mammothOptions = {
+            styleMap: [
+              "p[style-name='Title'] => h1:fresh",
+              "p[style-name='Subtitle'] => h2:fresh"
+            ],
+            ignoreEmptyParagraphs: true,
+            // Primary defense: remove image nodes directly from the document AST
+            transformDocument: createImageStripper(skippedCounter),
+            // Secondary defense: no-op convertImage returning empty array (zero image.read / Base64)
+            convertImage: function () {
+              skippedCounter.count++;
+              return Promise.resolve([]);
+            }
+          };
+
+          window.mammoth
+            .convertToHtml({ arrayBuffer: arrayBuffer }, mammothOptions)
+            .then(function (result) {
+              const blocks = parseHtmlToBlocks(result.value || "");
+
+              state.parsedDoc = {
+                fileName: file.name,
+                fileSize: file.size,
+                convertedAt: new Date().toISOString(),
+                blocks: blocks,
+                skippedImages: skippedCounter.count
+              };
+
+              setLoading(false);
+              renderOutput();
+            })
+            .catch(function (err) {
+              setLoading(false);
+              const detail = err && err.message ? err.message : "Unknown parsing error.";
+              showError(
+                "Could not parse .docx document",
+                'Failed to convert "' + file.name + '". The archive may be corrupted, encrypted, or missing required Word XML parts. (' + detail + ")"
+              );
+            });
+        };
+
+        reader.readAsArrayBuffer(file);
+      }
+
+      /* =======================================================================
+         UI Rendering & Controls
+         ======================================================================= */
+
+      function showError(title, message) {
+        els.errorTitle.textContent = title;
+        els.errorMessage.textContent = message;
+        els.errorAlert.classList.add("visible");
+      }
+
+      function hideError() {
+        els.errorAlert.classList.remove("visible");
+      }
+
+      function setLoading(isLoading) {
+        if (isLoading) {
+          els.emptyState.style.display = "none";
+          els.jsonOutput.classList.remove("visible");
+          els.largeFileBanner.classList.remove("visible");
+          els.loadingState.classList.add("visible");
+          els.copyBtn.disabled = true;
+          els.downloadBtn.disabled = true;
+          els.clearBtn.disabled = true;
+        } else {
+          els.loadingState.classList.remove("visible");
+          if (state.parsedDoc && state.formattedJson) {
+            els.jsonOutput.classList.add("visible");
+            if (state.formattedJson.length > HIGHLIGHT_CHAR_LIMIT) {
+              els.largeFileBanner.classList.add("visible");
+            }
+            els.copyBtn.disabled = false;
+            els.downloadBtn.disabled = false;
+            els.clearBtn.disabled = false;
+          } else {
+            els.emptyState.style.display = "flex";
+          }
+        }
+      }
+
+      function renderOutput() {
+        if (!state.parsedDoc) {
+          resetUI();
+          return;
+        }
+
+        const doc = state.parsedDoc;
+        const outputObj = buildOutputObject(doc, state.tableFormat);
+        const prettyJson = JSON.stringify(outputObj, null, 2);
+        state.formattedJson = prettyJson;
+
+        // Update Summary Stats
+        let headings = 0;
+        let paragraphs = 0;
+        let lists = 0;
+        let tables = 0;
+
+        for (let i = 0; i < doc.blocks.length; i++) {
+          const type = doc.blocks[i].type;
+          if (type === "heading") headings++;
+          else if (type === "paragraph") paragraphs++;
+          else if (type === "list") lists++;
+          else if (type === "table") tables++;
+        }
+
+        els.summaryFileName.textContent = doc.fileName;
+        els.summaryFileName.title = doc.fileName;
+        els.summaryFileMeta.textContent =
+          formatBytes(doc.fileSize) + " · " + doc.blocks.length + " content block" + (doc.blocks.length === 1 ? "" : "s");
+        els.statHeadings.textContent = String(headings);
+        els.statParagraphs.textContent = String(paragraphs);
+        els.statLists.textContent = String(lists);
+        els.statTables.textContent = String(tables);
+
+        if (doc.skippedImages > 0) {
+          els.mediaSkippedText.textContent =
+            doc.skippedImages +
+            " embedded image" +
+            (doc.skippedImages === 1 ? "" : "s") +
+            " ignored (skipped without Base64 conversion).";
+          els.mediaSkippedNote.classList.add("visible");
+        } else {
+          els.mediaSkippedNote.classList.remove("visible");
+        }
+
+        els.summaryCard.classList.add("visible");
+
+        // Update Preview Header & Code Pane
+        const lineCount = prettyJson.split("\n").length;
+        const jsonByteSize = new Blob([prettyJson]).size;
+        els.previewFileTitle.textContent = getOutputJsonFileName(doc.fileName);
+        els.previewMeta.textContent = lineCount.toLocaleString() + " lines · " + formatBytes(jsonByteSize);
+        els.previewMeta.style.display = "inline-block";
+
+        els.emptyState.style.display = "none";
+
+        if (prettyJson.length > HIGHLIGHT_CHAR_LIMIT) {
+          els.largeFileBanner.classList.add("visible");
+          els.jsonOutput.textContent = prettyJson;
+        } else {
+          els.largeFileBanner.classList.remove("visible");
+          els.jsonOutput.innerHTML = highlightJson(prettyJson);
+        }
+
+        els.jsonOutput.classList.add("visible");
+        els.copyBtn.disabled = false;
+        els.downloadBtn.disabled = false;
+        els.clearBtn.disabled = false;
+      }
+
+      function resetUI() {
+        state.parsedDoc = null;
+        state.formattedJson = "";
+        els.fileInput.value = "";
+        hideError();
+
+        els.summaryCard.classList.remove("visible");
+        els.mediaSkippedNote.classList.remove("visible");
+        els.previewFileTitle.textContent = "output.json";
+        els.previewMeta.style.display = "none";
+        els.largeFileBanner.classList.remove("visible");
+        els.jsonOutput.classList.remove("visible");
+        els.jsonOutput.textContent = "";
+        els.emptyState.style.display = "flex";
+
+        els.copyBtn.disabled = true;
+        els.downloadBtn.disabled = true;
+        els.clearBtn.disabled = true;
+      }
+
+      function setTableFormat(mode) {
+        if (mode !== "objects" && mode !== "arrays") return;
+        state.tableFormat = mode;
+
+        const isObjects = mode === "objects";
+        els.modeObjectsBtn.classList.toggle("active", isObjects);
+        els.modeObjectsBtn.setAttribute("aria-checked", String(isObjects));
+
+        els.modeArraysBtn.classList.toggle("active", !isObjects);
+        els.modeArraysBtn.setAttribute("aria-checked", String(!isObjects));
+
+        els.tableFormatHelp.innerHTML = isObjects
+          ? "Uses the first row of each table as object keys (<code>headers</code> + array of key-value <code>rows</code>)."
+          : "Outputs every table row as a raw 2D array of cell strings (<code>rows: [[...]]</code>).";
+
+        if (state.parsedDoc) {
+          renderOutput();
+        }
+      }
+
+      /**
+       * Copies the formatted JSON string to the clipboard, with a fallback for
+       * local file:// contexts where navigator.clipboard may be unavailable.
+       */
+      function copyJsonToClipboard() {
+        if (!state.formattedJson) return;
+
+        function markCopied() {
+          els.copyBtn.classList.add("copied");
+          els.copyBtnLabel.textContent = "Copied!";
+          if (state.copyTimeoutId) clearTimeout(state.copyTimeoutId);
+          state.copyTimeoutId = setTimeout(function () {
+            els.copyBtn.classList.remove("copied");
+            els.copyBtnLabel.textContent = "Copy JSON";
+          }, 1800);
+        }
+
+        function fallbackCopy() {
+          const textarea = document.createElement("textarea");
+          textarea.value = state.formattedJson;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.top = "-9999px";
+          document.body.appendChild(textarea);
+          textarea.select();
+          try {
+            const ok = document.execCommand("copy");
+            if (ok) {
+              markCopied();
+            } else {
+              showError("Clipboard copy failed", "Your browser blocked automatic clipboard access. You can select the JSON preview and press Ctrl/Cmd+C.");
+            }
+          } catch (e) {
+            showError("Clipboard copy failed", "Your browser blocked automatic clipboard access. You can select the JSON preview and press Ctrl/Cmd+C.");
+          } finally {
+            document.body.removeChild(textarea);
+          }
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(state.formattedJson).then(markCopied).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      }
+
+      /**
+       * Downloads the formatted JSON string as a .json file named after the
+       * original .docx file.
+       */
+      function downloadJsonFile() {
+        if (!state.formattedJson || !state.parsedDoc) return;
+
+        const outName = getOutputJsonFileName(state.parsedDoc.fileName);
+        const blob = new Blob([state.formattedJson], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = outName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        // Revoke object URL asynchronously after download triggers
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      }
+
+      /* =======================================================================
+         Event Listeners
+         ======================================================================= */
+
+      // File Picker Button & Dropzone Click / Keyboard Activation
+      els.browseBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        els.fileInput.click();
+      });
+
+      els.dropzone.addEventListener("click", function () {
+        els.fileInput.click();
+      });
+
+      els.dropzone.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          els.fileInput.click();
+        }
+      });
+
+      els.fileInput.addEventListener("change", function (e) {
+        const files = e.target.files;
+        if (files && files.length > 0) {
+          processFile(files[0]);
+        }
+        // Reset input value so re-selecting the same file still fires change
+        els.fileInput.value = "";
+      });
+
+      // Drag-and-Drop Handling
+      let dragDepth = 0;
+
+      els.dropzone.addEventListener("dragenter", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth++;
+        els.dropzone.classList.add("drag-active");
+      });
+
+      els.dropzone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) {
+          e.dataTransfer.dropEffect = "copy";
+        }
+      });
+
+      els.dropzone.addEventListener("dragleave", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          els.dropzone.classList.remove("drag-active");
+        }
+      });
+
+      els.dropzone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth = 0;
+        els.dropzone.classList.remove("drag-active");
+
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) {
+          processFile(files[0]);
+        }
+      });
+
+      // Prevent accidental browser navigation if a file is dropped outside the zone
+      window.addEventListener("dragover", function (e) {
+        e.preventDefault();
+      });
+      window.addEventListener("drop", function (e) {
+        e.preventDefault();
+      });
+
+      // Table Format Toggle
+      els.modeObjectsBtn.addEventListener("click", function () {
+        setTableFormat("objects");
+      });
+      els.modeArraysBtn.addEventListener("click", function () {
+        setTableFormat("arrays");
+      });
+
+      // Preview Toolbar Actions
+      els.copyBtn.addEventListener("click", copyJsonToClipboard);
+      els.downloadBtn.addEventListener("click", downloadJsonFile);
+      els.clearBtn.addEventListener("click", resetUI);
+      els.errorCloseBtn.addEventListener("click", hideError);
+    })();
+  </script>
+</body>
+</html>
