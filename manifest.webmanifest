@@ -2,7 +2,7 @@
   "name": "DOCX to JSON Converter",
   "short_name": "DOCX to JSON",
   "description": "Convert Word (.docx) documents into structured JSON or Markdown notes, entirely in your browser. No uploads, works offline.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
@@ -18,7 +18,7 @@
   ],
   "file_handlers": [
     {
-      "action": "./index.html",
+      "action": "./",
       "accept": {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"]
       }

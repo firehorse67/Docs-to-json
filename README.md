@@ -2,7 +2,7 @@
 
 A self-contained web application (`index.html` plus a vendored parser) that converts Microsoft Word (`.docx`) documents into clean, structured JSON completely locally in the browser—automatically ignoring all embedded images and media. It can also produce Markdown note objects ready to import into note-taking and wiki apps.
 
-**Try it: [firehorse67.github.io/Docs-to-json](https://firehorse67.github.io/Docs-to-json/)**. Files are processed in your browser and never uploaded.
+**Try it: [docx-to-json.gorey-media.workers.dev](https://docx-to-json.gorey-media.workers.dev/)** (also mirrored on [GitHub Pages](https://firehorse67.github.io/Docs-to-json/)). Files are processed in your browser and never uploaded.
 
 ![Structured JSON output for a sample meeting document](docs/screenshot-json.png)
 
@@ -87,14 +87,26 @@ These commands use standard Windows APIs but haven't been tested on a Windows ma
 
 ## Installing as a PWA
 
-The [hosted copy](https://firehorse67.github.io/Docs-to-json/) (or any copy served over HTTPS or `localhost`) is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use.
+The [hosted copy](https://docx-to-json.gorey-media.workers.dev/) (or any copy served over HTTPS or `localhost`) is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use.
 
 - **Chrome** (Windows, Linux, macOS): ⋮ menu → **Cast, save, and share → Install page as app**, or the install icon in the address bar.
 - **Edge** (Windows): ⋯ menu → **Apps → Install this site as an app**.
 
 Installing adds the app to the Start menu or application menu and registers it as a handler for `.docx` files ("Open with"). Firefox does not install PWAs. Opened via `file://`, the manifest and service worker are skipped and the app still works fully.
 
-When changing any cached file, bump `CACHE` in `sw.js` so installed copies update.
+Page loads go to the network first, so a new version appears as soon as it is deployed; everything else is served from the cache. When changing any cached file other than the page, bump `CACHE` in `sw.js` so installed copies update.
+
+Each address is a separate app to the browser, so install from one copy only.
+
+## Hosting on Cloudflare
+
+The app is served by Cloudflare Workers as static files, with no server code. Workers Builds deploys it automatically whenever `main` changes on GitHub.
+
+- `wrangler.jsonc` publishes the repository root as the site.
+- `.assetsignore` keeps everything that isn't part of the site off it: the `.git` folder (which Workers, unlike Pages, does not skip by itself), the README, screenshots, the Linux launcher and the icon script.
+- `_headers` sends security headers: the same Content-Security-Policy as the page's `<meta>` tag plus `frame-ancestors 'none'`, which stops other sites from embedding the app. The service worker gets its own policy allowing same-origin fetches, so it can cache the app.
+
+To set up your own copy: in the Cloudflare dashboard, open **Workers & Pages → Create → Import a repository**, connect GitHub and choose this repository. Leave the build command empty and keep the deploy command as `npx wrangler deploy`. To try it locally first, run `npx wrangler dev`.
 
 ## Icons
 
