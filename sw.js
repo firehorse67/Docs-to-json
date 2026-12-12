@@ -18,11 +18,12 @@
  *
  * Bump CACHE when shipping changes so installed copies drop old files.
  */
-const CACHE = "docx-to-json-v3";
+const CACHE = "docx-to-json-v4";
 
 const APP_SHELL = [
   "./",
   "./manifest.webmanifest",
+  "./analytics.js",
   "./vendor/mammoth.browser.min.js",
   "./icons/docx-json.svg",
   "./icons/favicon.ico",

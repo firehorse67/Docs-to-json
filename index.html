@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!--
-    Content-Security-Policy: makes "your files never leave your device" something
-    the browser enforces. connect-src 'none' blocks fetch, XHR, WebSocket and
-    beacons; scripts may only come from this folder or the inline <script> below.
+    Content-Security-Policy: fetch, XHR, WebSocket and beacons may only reach
+    Google Analytics and Tag Manager, which the hosted copy at goreyapps.com uses
+    for visit statistics (analytics.js loads nothing anywhere else). Scripts may
+    only come from this folder, the inline <script> below, or Tag Manager.
     Works under file:// and http(s). Extend this first if a feature needs a new
     resource type.
   -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://*.googletagmanager.com; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
   <title>DOCX to JSON Converter — Local &amp; Client-Side</title>
 
   <!--
@@ -22,6 +23,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/docx-json.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+  <script src="analytics.js"></script>
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="theme-color" content="#2563eb" />
   <script>
@@ -1078,7 +1080,8 @@
     </main>
 
     <footer class="app-footer">
-      Runs completely locally via the Browser FileReader API &amp; Mammoth.js. Your files never leave your device.
+      Runs completely locally via the Browser FileReader API &amp; Mammoth.js. Your files never leave your device.<br />
+      The hosted site counts visits with Google Analytics; local copies don't.
     </footer>
   </div>
 
