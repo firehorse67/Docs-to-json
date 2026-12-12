@@ -2,7 +2,7 @@
 
 A self-contained web application (`index.html` plus a vendored parser) that converts Microsoft Word (`.docx`) documents into clean, structured JSON completely locally in the browser—automatically ignoring all embedded images and media. It can also produce Markdown note objects ready to import into note-taking and wiki apps.
 
-**Try it: [docx-to-json.gorey-media.workers.dev](https://docx-to-json.gorey-media.workers.dev/)** (also mirrored on [GitHub Pages](https://firehorse67.github.io/Docs-to-json/)). Files are processed in your browser and never uploaded.
+**Try it: [docs-to-json.gorey-media.workers.dev](https://docs-to-json.gorey-media.workers.dev/)** (also mirrored on [GitHub Pages](https://firehorse67.github.io/Docs-to-json/)). Files are processed in your browser and never uploaded.
 
 ![Structured JSON output for a sample meeting document](docs/screenshot-json.png)
 
@@ -87,7 +87,7 @@ These commands use standard Windows APIs but haven't been tested on a Windows ma
 
 ## Installing as a PWA
 
-The [hosted copy](https://docx-to-json.gorey-media.workers.dev/) (or any copy served over HTTPS or `localhost`) is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use.
+The [hosted copy](https://docs-to-json.gorey-media.workers.dev/) (or any copy served over HTTPS or `localhost`) is an installable PWA: `manifest.webmanifest` plus `sw.js`, which caches everything for offline use.
 
 - **Chrome** (Windows, Linux, macOS): ⋮ menu → **Cast, save, and share → Install page as app**, or the install icon in the address bar.
 - **Edge** (Windows): ⋯ menu → **Apps → Install this site as an app**.

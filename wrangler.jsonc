@@ -8,7 +8,7 @@
 // Pages) does not skip by itself. _headers sets the security headers.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "docx-to-json",
+  "name": "docs-to-json",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./"
