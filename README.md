@@ -8,7 +8,7 @@ A self-contained web application (`index.html` plus a vendored parser) that conv
 
 ## Features
 
-- **100% Client-Side & Offline**: Uses the browser `FileReader` API and [Mammoth.js](https://github.com/mwilliamson/mammoth.js) 1.13.0, vendored in `vendor/` (BSD-2-Clause). The app makes no network requests, and a Content-Security-Policy blocks any (`connect-src 'none'`).
+- **100% Client-Side & Offline**: Uses the browser `FileReader` API and [Mammoth.js](https://github.com/mwilliamson/mammoth.js) 1.13.0, vendored in `vendor/` (BSD-2-Clause). Your files are never sent anywhere. The hosted copy at [json.goreyapps.com](https://json.goreyapps.com) counts visits with Google Tag Manager (`GTM-T686C64L`, loaded by `analytics.js`); any other copy, including one opened from disk, makes no network requests. A Content-Security-Policy only lets requests reach Google Analytics and Tag Manager.
 - **Images & Media Ignored**: Strips image nodes from the document AST before HTML conversion (with a no-op `convertImage` safeguard), avoiding Base64 conversion and JSON bloat.
 - **Sequential Document Schema**: Preserves the original order of headings (`h1`–`h6`), paragraphs, ordered/unordered lists, and tables.
 - **Flexible Table Formatting**: Toggle live between **Key-Value Objects** (first row as keys) and **2D Arrays** (raw rows & cells).
